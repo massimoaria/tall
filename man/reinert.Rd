@@ -12,7 +12,8 @@ reinert(
   min_segment_size = 3,
   min_split_members = 5,
   cc_test = 0.3,
-  tsj = 3
+  tsj = 3,
+  min_uc_terms = 0
 )
 }
 \arguments{
@@ -31,6 +32,11 @@ reinert(
 \item{cc_test}{contingency coefficient value for feature selection}
 
 \item{tsj}{minimum frequency value for feature selection}
+
+\item{min_uc_terms}{segments with fewer distinct terms than this are left
+unclassified (0, the default, keeps every non-empty segment). On short
+documents a few segments of rare words can otherwise dominate the
+clustering; 10 is a reasonable value there.}
 }
 \value{
 The result is a list of both class \code{hclust} and \code{reinert_tall}.

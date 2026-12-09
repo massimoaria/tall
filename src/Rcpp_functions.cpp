@@ -1,6 +1,7 @@
 /******************************************************************************/
 
 #include <Rcpp.h>
+#include <algorithm>
 using namespace Rcpp;
 
 /******************************************************************************/
@@ -31,27 +32,43 @@ double cpp_chisq(const IntegerVector& T1,
 
 /******************************************************************************/
 
-// Split a Matrix at max chi-squared
+// Split a Matrix at max chi-squared.
+// min_group: only cuts leaving at least that many rows on each side are scored
+// (1 = every cut, the original behaviour). Used by reinert() only where the
+// unconstrained cut would end the run with no cluster at all: on short
+// documents the chi2 is largest when one side is a single segment of rare terms.
 // [[Rcpp::export]]
 List cpp_split_tab(const IntegerMatrix& tab,
-                     const IntegerVector& indices) {
+                   const IntegerVector& indices,
+                   int min_group = 1) {
 
   IntegerVector colSum = Rcpp::colSums(tab);
+  int n = indices.size();
+  int p = tab.ncol();
 
-  // Initialisation
-  int index = indices(0) - 1;
-  IntegerVector tab1 = tab.row(index);
+  // admissible cuts: group1 = indices[0..i], with lo <= i+1 <= n - lo
+  int lo = std::max(min_group, 1);
+  int hi = n - lo;
+  if (lo > hi) {        // no admissible cut: fall back to scoring every cut
+    lo = 1;
+    hi = n;
+  }
+
+  // Initialisation: group1 = the first lo rows
+  IntegerVector tab1(p);
+  for (int k = 0; k < lo; k++) {
+    int index = indices(k) - 1;
+    for (int j = 0; j < p; j++) tab1[j] += tab(index, j);
+  }
   IntegerVector tab2 = colSum - tab1;
   double chisq = cpp_chisq(tab1, tab2, colSum);
 
-  int max_index = index + 1;
+  int max_index = indices(lo - 1);
   double max_chisq = chisq;
 
-  // Compute chi-squared values for each index and keep the maxima
-  int n = indices.size();
-  int p = tab.ncol();
-  for (int i = 1; i < n; i++) {
-    index = indices(i) - 1;
+  // Compute chi-squared values for each admissible cut and keep the maximum
+  for (int i = lo; i < hi; i++) {
+    int index = indices(i) - 1;
     for (int j = 0; j < p; j++) {
       tab1[j] += tab(index, j);
       tab2[j] -= tab(index, j);

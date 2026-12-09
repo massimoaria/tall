@@ -319,6 +319,21 @@ wordsUI <- function() {
                         step = 1
                       )
                     )
+                  ),
+                  fluidRow(
+                    column(
+                      6,
+                      # shorter segments are left unclassified: on short
+                      # documents a few fragments of rare words otherwise
+                      # dominate the chi2 and no split is possible
+                      numericInput(
+                        "w_rein_min_uc_terms",
+                        label = "Min. Terms per Segment",
+                        value = 10,
+                        min = 0,
+                        step = 1
+                      )
+                    )
                   )
                 )
               ),
@@ -1757,8 +1772,21 @@ wordsServer <- function(input, output, session, values, statsValues) {
         min_segment_size = input$w_rein_min_segments,
         min_split_members = input$w_rein_min_split_members,
         cc_test = input$w_rein_cc_test,
-        tsj = input$w_rein_tsj
+        tsj = input$w_rein_tsj,
+        min_uc_terms = input$w_rein_min_uc_terms
       )
+      if (is.null(values$reinert)) {
+        showNotification(
+          paste(
+            "No cluster could be computed: the segments do not share enough",
+            "terms. Try a larger Segment Length, a higher Min. Terms per",
+            "Segment or a lower Min. Segments per Cluster."
+          ),
+          type = "error",
+          duration = 10
+        )
+        req(FALSE)
+      }
 
       values$tc <- tall::term_per_cluster(
         values$reinert,
