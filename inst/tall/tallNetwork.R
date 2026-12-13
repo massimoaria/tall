@@ -342,7 +342,7 @@ caClustering <- function(
 
   # filter by contribution
   contr <- results$contrib %>%
-    select(1:nDim) %>%
+    select(all_of(seq_len(nDim))) %>%
     ## sum the square of all variables
     mutate(contr_tot = rowSums(across(everything()))) %>%
     filter(contr_tot <= lim.contr) %>%
