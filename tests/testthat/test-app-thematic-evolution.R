@@ -139,3 +139,14 @@ test_that("thematic evolution refuses a single period", {
   x$year <- 2010
   expect_error(env$thematicEvolution(x, env$overTimePeriods(x, "year")), "at least two periods")
 })
+
+test_that("a thematic map that fails reports its error, not 'too little text'", {
+  env <- te_full_env()
+  env$tallThematicmap <- function(...) stop("boom in the map")
+  x <- planted_corpus()
+  ax <- env$overTimePeriods(x, "year")
+  expect_error(
+    env$thematicEvolution(x, ax, n_terms = 60, min_freq = 2),
+    "The map failed for 2010: boom in the map; 2020: boom in the map"
+  )
+})

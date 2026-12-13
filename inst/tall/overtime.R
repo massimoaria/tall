@@ -824,7 +824,10 @@ overTimeServer <- function(input, output, session, values) {
       "With two periods there is one transition, so every pathway has length 2. Raise Periods to make the pathways informative."
     }
     line4 <- if (length(res$empty) > 0) {
-      paste0("No thematic map for: ", paste(res$empty, collapse = ", "), ".")
+      paste0(
+        "No thematic map for: ", paste(res$empty, collapse = ", "), ".",
+        if (length(res$failed) > 0) paste0(" Error: ", paste0(names(res$failed), ": ", res$failed, collapse = "; ")) else ""
+      )
     }
     div(
       style = "text-align: center; color: #666; margin-bottom: 10px;",

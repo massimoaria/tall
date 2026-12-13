@@ -842,12 +842,17 @@ tePathways <- function(from, to, L, sizes, labels = names(sizes)) {
 ## The thematic map of one period and its themes: the Thematic Map's own
 ## partition; terms below min_freq leave their theme (no re-clustering).
 tePeriodModel <- function(slice, term, n_terms, min_freq, n_label_terms, seed) {
+  ## A period without a map is reported, with the reason when the map failed
+  ## (an error here is not "too little text" and must not read as such)
   tm <- tryCatch(
     suppressWarnings(suppressMessages(tallThematicmap(
       slice, term = term, group = "doc_id", n = n_terms, seed = seed
     ))),
-    error = function(e) NULL
+    error = function(e) e
   )
+  if (inherits(tm, "error")) {
+    return(list(error = conditionMessage(tm)))
+  }
   if (is.null(tm) || !is.data.frame(tm$net$nodes) || nrow(tm$net$nodes) == 0) {
     return(NULL)
   }
@@ -904,9 +909,12 @@ thematicEvolution <- function(
   }
   x <- overTimeRows(dfTag, axis)
   models <- list()
+  failed <- character(0)
   for (p in P) {
     m <- tePeriodModel(x[x$.period == p, , drop = FALSE], term, n_terms, min_freq, n_label_terms, seed)
-    if (!is.null(m)) {
+    if (!is.null(m$error)) {
+      failed[p] <- m$error
+    } else if (!is.null(m)) {
       models[[p]] <- m
     }
   }
@@ -915,7 +923,12 @@ thematicEvolution <- function(
     stop(
       "Fewer than two periods produced a thematic map",
       if (length(empty) > 0) paste0(" (empty: ", paste(empty, collapse = ", "), ")") else "",
-      ". The periods may hold too little text, or Min term frequency may be too high for them.",
+      if (length(failed) > 0) {
+        paste0(". The map failed for ", paste0(names(failed), ": ", failed, collapse = "; "))
+      } else {
+        ". The periods may hold too little text, or Min term frequency may be too high for them"
+      },
+      ".",
       call. = FALSE
     )
   }
@@ -982,6 +995,7 @@ thematicEvolution <- function(
     maps = lapply(models, function(m) m$tm),
     periods = used,
     empty = empty,
+    failed = failed,
     n_docs = vapply(models, function(m) m$n_docs, numeric(1)),
     n_candidates = length(nonzero),
     n_retained = nrow(links),
