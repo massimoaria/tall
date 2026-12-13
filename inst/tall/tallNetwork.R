@@ -1415,3 +1415,91 @@ weight.community <- function(row, membership, weigth.within, weight.between) {
 ## function to avoid label overlapping ----
 ## THEMATIC MAP ----
 
+
+## Network statistics ----
+
+## Statistics of the network on screen (the links left after the pruning),
+## unweighted like the Louvain that made the communities, so the modularity
+## shown is the one those communities maximise. `nodes` needs id and group,
+## `edges` from and to.
+networkStats <- function(nodes, edges) {
+  ids <- as.character(nodes$id)
+  e <- data.frame(from = as.character(edges$from), to = as.character(edges$to))
+  e <- e[e$from %in% ids & e$to %in% ids, , drop = FALSE]
+  g <- igraph::graph_from_data_frame(e, directed = FALSE, vertices = data.frame(name = ids))
+  n <- igraph::vcount(g)
+  m <- igraph::ecount(g)
+  membership <- as.integer(factor(nodes$group))
+  finite <- function(x) if (length(x) == 1 && is.finite(x)) x else NA_real_
+
+  graph <- data.frame(
+    Statistic = c(
+      "Nodes", "Links", "Density", "Diameter", "Mean distance",
+      "Transitivity", "Communities", "Modularity"
+    ),
+    Value = c(
+      n,
+      m,
+      if (n > 1) igraph::edge_density(g) else NA_real_,
+      if (m > 0) igraph::diameter(g, directed = FALSE, unconnected = TRUE, weights = NA) else 0,
+      if (m > 0) finite(igraph::mean_distance(g, directed = FALSE, unconnected = TRUE, weights = NA)) else NA_real_,
+      if (m > 0) finite(igraph::transitivity(g, type = "global")) else NA_real_,
+      length(unique(nodes$group)),
+      if (m > 0) igraph::modularity(g, membership, weights = NULL) else NA_real_
+    ),
+    Description = c(
+      "Words in the network",
+      "Links kept after the pruning",
+      "Share of all possible links that are present",
+      "Longest shortest path between two connected words",
+      "Average shortest path between connected words",
+      "Share of connected triples that close into triangles",
+      "Clusters of the community detection",
+      "How sharply the communities separate (0-1)"
+    )
+  )
+
+  closeness <- suppressWarnings(igraph::closeness(g, normalized = TRUE, weights = NA))
+  closeness[!is.finite(closeness)] <- NA
+  node_stats <- data.frame(
+    id = nodes$id,
+    Degree = as.integer(igraph::degree(g)),
+    Betweenness = as.numeric(igraph::betweenness(g, directed = FALSE, weights = NA, normalized = FALSE)),
+    Closeness = as.numeric(closeness),
+    PageRank = as.numeric(igraph::page_rank(g, directed = FALSE, weights = NA)$vector)
+  )
+
+  list(graph = graph, nodes = node_stats)
+}
+
+## A row of tiles with the graph-level statistics.
+networkStatsTiles <- function(stats) {
+  if (is.null(stats)) {
+    return(NULL)
+  }
+  g <- stats$graph[!is.na(stats$graph$Value), ]
+  fmt <- function(x) {
+    if (x == round(x)) {
+      format(x, big.mark = ",")
+    } else {
+      format(round(x, if (abs(x) < 1) 4 else 2), drop0trailing = TRUE)
+    }
+  }
+  tiles <- lapply(seq_len(nrow(g)), function(i) {
+    div(
+      title = g$Description[i],
+      style = "display: inline-block; min-width: 110px; margin: 4px 6px; padding: 6px 12px;
+               background: #F7F9FA; border: 1px solid #dfe6e2; border-radius: 6px; text-align: center;",
+      div(style = "font-size: 18px; font-weight: 700; color: #4F7942;", fmt(g$Value[i])),
+      div(style = "font-size: 11px; color: #666;", g$Statistic[i])
+    )
+  })
+  div(
+    style = "text-align: center; margin: 0 0 10px 0;",
+    tiles,
+    div(
+      style = "font-size: 11px; color: #999; margin-top: 2px;",
+      "Computed on the network shown, unweighted like the community detection."
+    )
+  )
+}
