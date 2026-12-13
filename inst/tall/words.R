@@ -1302,6 +1302,18 @@ wordsUI <- function() {
             )
           ),
           tabPanel(
+            title = "Documents", icon = icon("file-lines"),
+            br(),
+            helpText(
+              "Each document is affiliated to the themes in proportion to the PageRank of its words in each theme; ",
+              "it is assigned to its best theme when that membership is at least 50%, otherwise n.a."
+            ),
+            shinycssloaders::withSpinner(
+              DT::DTOutput("w_networkTMDocTable"),
+              color = getOption("spinner.color", default = "#4F7942")
+            )
+          ),
+          tabPanel(
             title = "TALL AI", icon = icon("robot"),
             br(),
             fluidPage(
@@ -2849,6 +2861,17 @@ wordsServer <- function(input, output, session, values, statsValues) {
         seed = values$random_seed
       )
 
+      values$TM$docClusters <- tryCatch(
+        tmDocumentClusters(
+          filtered,
+          values$TM,
+          term = values$generalTerm,
+          group = group,
+          n = input$nMaxTM
+        ),
+        error = function(e) NULL
+      )
+
       values$TMvis <- net2vis(
         nodes = values$TM$net$nodes,
         edges = values$TM$net$edges,
@@ -2924,6 +2947,20 @@ wordsServer <- function(input, output, session, values, statsValues) {
     )
   })
 
+  output$w_networkTMDocTable <- renderDT(server = FALSE, {
+    TMFunction()
+    req(values$TM$docClusters)
+    df <- values$TM$docClusters
+    DTformat(
+      df,
+      size = "100%",
+      filename = "TMDocumentsTable",
+      left = which(!vapply(df, is.numeric, logical(1))),
+      numeric = which(vapply(df, is.numeric, logical(1))),
+      round = 3
+    )
+  })
+
   output$w_networkTMWordTable <- renderDT(server = FALSE, {
     TMFunction()
     df <- values$TM$df_lab %>% select(-Cluster_Frequency)
@@ -2973,8 +3010,10 @@ wordsServer <- function(input, output, session, values, statsValues) {
         Gem,
         values$TM$ClusterTable,
         values$TM$stats$graph,
-        values$TM$df_lab %>% select(-Cluster_Frequency)
+        values$TM$df_lab %>% select(-Cluster_Frequency),
+        values$TM$docClusters
       )
+      list_df <- Filter(Negate(is.null), list_df)
       res <- addDataScreenWb(list_df, wb = values$wb, sheetname = sheetname)
       # values$wb <- res$wb
       owd <- setwd(tempdir())

@@ -14,6 +14,10 @@
     trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
     fewer than 5 documents are flagged.
 
+* Thematic Map: the tooltip of a theme lists all its words; a new Documents
+  tab assigns each document to the themes with a fuzzy membership (the
+  best theme when it reaches 50%, with the second and third).
+
 * Custom PoS List and Synonyms Merging: a new checkbox matches the list on
   both the lemma and the token column. The synonym lists applied are saved in
   the .tall file and listed on the Synonyms page when the corpus is reloaded

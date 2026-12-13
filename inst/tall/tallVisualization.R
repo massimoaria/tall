@@ -382,6 +382,14 @@ tallThematicmap <- function(
       freq = max(freq)
     ) %>%
     right_join(., thematicIndices, by = "group") %>%
+    ## every word of the cluster, for the tooltip (`words` keeps the top 10)
+    left_join(
+      nodes %>%
+        group_by(group) %>%
+        arrange(desc(value), .by_group = TRUE) %>%
+        summarise(words_all = paste(label, value, collapse = "\n"), n_words = n(), .groups = "drop"),
+      by = "group"
+    ) %>%
     rename(
       name = label,
       groups = group,
@@ -420,6 +428,79 @@ tallThematicmap <- function(
     )
 
   return(list(net = net, df = df, df_lab = df_lab, stats = stats))
+}
+
+## Fuzzy assignment of the documents to the themes of a thematic map
+## (the clusterPageRank approach of bibliometrix): PageRank of each theme's
+## words on the theme's subgraph of the full co-occurrence counts; a document
+## weighs each theme by the sum, over its tokens in the theme, of PageRank /
+## occurrences; memberships sum to 1 (1/K each when no word matches). A
+## document is assigned to its best theme when the membership is >= 0.5.
+tmDocumentClusters <- function(dfTag, tm, term = "lemma", group = "doc_id", n = 100) {
+  x <- LemmaSelection(dfTag) %>% dplyr::filter(docSelected)
+  nodes <- tm$net$nodes
+  cooc <- coocMatrix(x, term = term, group = group, n = n, pos = FALSE)
+  edges <- if (is.data.frame(cooc)) {
+    data.frame(a = cooc$term1, b = cooc$term2, w = cooc$cooc)
+  } else {
+    data.frame(a = character(0), b = character(0), w = numeric(0))
+  }
+  groups <- sort(unique(nodes$group))
+  names_full <- tm$df$name_full[match(groups, tm$df$groups)]
+  names_full <- gsub("\n", ", ", ifelse(is.na(names_full), paste("Cluster", groups), names_full))
+  pr <- lapply(groups, function(g) teClusterPagerank(nodes$label[nodes$group == g], edges))
+  occ <- stats::setNames(nodes$value, nodes$label)
+
+  docs <- unique(x$doc_id)
+  terms <- x[[term]]
+  W <- vapply(seq_along(groups), function(k) {
+    v <- pr[[k]][terms] / occ[terms]
+    v[is.na(v)] <- 0
+    as.numeric(tapply(v, factor(x$doc_id, levels = docs), sum))
+  }, numeric(length(docs)))
+  W <- matrix(W, nrow = length(docs))
+  tot <- rowSums(W)
+  U <- W / ifelse(tot > 0, tot, 1)
+  U[tot == 0, ] <- 1 / length(groups)
+
+  rank_k <- t(apply(U, 1, function(u) order(-u)))
+  if (length(groups) == 1) rank_k <- matrix(1, nrow = length(docs))
+  pick <- function(j) if (ncol(rank_k) >= j) rank_k[, j] else rep(NA_integer_, length(docs))
+  memb <- function(j) {
+    k <- pick(j)
+    ifelse(is.na(k), NA_real_, U[cbind(seq_along(docs), ifelse(is.na(k), 1, k))])
+  }
+  out <- tibble::tibble(
+    doc_id = docs,
+    Assigned = ifelse(memb(1) >= 0.5, names_full[pick(1)], "n.a."),
+    Membership = memb(1),
+    Cluster_1 = names_full[pick(1)],
+    Cluster_2 = names_full[pick(2)],
+    Membership_2 = memb(2),
+    Cluster_3 = names_full[pick(3)],
+    Membership_3 = memb(3)
+  )
+  out[order(out$Assigned == "n.a.", out$Assigned, -out$Membership), ]
+}
+
+## Tooltip of a thematic map bubble: the theme, its indices and every word of
+## the cluster with its occurrences.
+tmTooltip <- function(df) {
+  if (!"words_all" %in% names(df)) {
+    return(df$words)
+  }
+  vapply(seq_len(nrow(df)), function(i) {
+    w <- strsplit(df$words_all[i], "\n", fixed = TRUE)[[1]]
+    ## a non-breaking space keeps each word with its count when wrapping
+    members <- sub("^(.*) ([0-9.]+)$", "\\1\u00a0(\\2)", w)
+    body <- paste(strwrap(paste(members, collapse = ", "), width = 60), collapse = "<br>")
+    paste0(
+      "<b>", gsub("\n", "; ", df$name_full[i]), "</b> \u00b7 ", df$n_words[i], " words<br>",
+      "Centrality ", formatC(df$centrality[i], format = "f", digits = 2),
+      " \u00b7 Density ", formatC(df$density[i], format = "f", digits = 2),
+      " \u00b7 Frequency ", df$freq[i], "<br><br>", body
+    )
+  }, character(1))
 }
 
 plotTM <- function(df, size = 0.5, gemini = FALSE) {
@@ -469,7 +550,7 @@ plotTM <- function(df, size = 0.5, gemini = FALSE) {
       color = ~color,
       opacity = 0.5
     ),
-    hovertext = ~words,
+    hovertext = ~ tmTooltip(df_labels),
     hovertemplate = "%{hovertext}<extra></extra>"
     # hoverinfo = 'hovertext'
   )
