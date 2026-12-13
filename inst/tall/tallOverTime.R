@@ -713,3 +713,128 @@ overTimeKeynessHeatmap <- function(res, top_n = 10) {
     ) %>%
     plotly::config(displaylogo = FALSE)
 }
+
+## Thematic Evolution ----
+## The framework of Aria et al. (2026b, Journal of Informetrics) and of
+## "Science Mapping Analysis" (sec. 8.3): a thematic map per period, a fuzzy
+## affiliation of the documents to its themes, and lineages between the themes
+## of consecutive periods. The Louvain is the Thematic Map's own (unweighted);
+## PageRank inside each theme is weighted by the cosine link strength.
+
+teDamping <- 0.85
+
+## PageRank of a theme's terms on the subgraph induced by the theme. A term
+## gets at least the baseline (1 - d) / |K|; a theme without internal links
+## gives every term the baseline. Named by term, not renormalised.
+teClusterPagerank <- function(terms, edges, damping = teDamping) {
+  terms <- sort(unique(terms))
+  baseline <- (1 - damping) / length(terms)
+  e <- edges[edges$a %in% terms & edges$b %in% terms & edges$a != edges$b, , drop = FALSE]
+  if (nrow(e) == 0) {
+    return(stats::setNames(rep(baseline, length(terms)), terms))
+  }
+  g <- igraph::graph_from_data_frame(
+    data.frame(from = e$a, to = e$b),
+    directed = FALSE,
+    vertices = data.frame(name = terms)
+  )
+  pr <- igraph::page_rank(g, damping = damping, weights = e$w, directed = FALSE)$vector
+  pr <- pmax(pr[terms], baseline)
+  stats::setNames(as.numeric(pr), terms)
+}
+
+## Fuzzy affiliation of each document to the themes (rows sum to 1):
+## s_ih = sum over the document's distinct terms k in theme h of PR_k / freq_k;
+## a document touching no theme is spread uniformly.
+teFuzzyMembership <- function(pr_list, freq, doc_terms) {
+  nt <- length(pr_list)
+  u <- matrix(0, nrow = length(doc_terms), ncol = nt, dimnames = list(names(doc_terms), NULL))
+  for (i in seq_along(doc_terms)) {
+    s <- vapply(pr_list, function(pr) {
+      k <- intersect(doc_terms[[i]], names(pr))
+      k <- k[!is.na(freq[k]) & freq[k] > 0]
+      if (length(k) == 0) 0 else sum(pr[k] / freq[k])
+    }, numeric(1))
+    u[i, ] <- if (sum(s) > 0) s / sum(s) else rep(1 / nt, nt)
+  }
+  u
+}
+
+## Lineage from theme A to theme B (PageRank vectors named by term):
+## weighted inclusion I_w (the share of A's PageRank on the shared terms,
+## asymmetric on purpose), mutual importance Omega, and L = a I_w + (1-a) Omega.
+teLineage <- function(prA, prB, alpha = 0.5) {
+  S <- intersect(names(prA), names(prB))
+  totA <- sum(prA)
+  totB <- sum(prB)
+  if (length(S) == 0 || totA <= 0 || totB <= 0) {
+    return(c(Iw = 0, Omega = 0, L = 0))
+  }
+  Iw <- sum(prA[S]) / totA
+  Omega <- sqrt(sum(prA[S] * prB[S]) / (totA * totB))
+  c(Iw = Iw, Omega = Omega, L = alpha * Iw + (1 - alpha) * Omega)
+}
+
+## Dual threshold on one source theme's lineages: keep a target when L > 0 and
+## (L >= theta OR it is among the k strongest). Ties keep target order.
+teDualThreshold <- function(L, theta = 0.10, k = 2) {
+  ord <- order(-L, seq_along(L))
+  top <- utils::head(ord[L[ord] > 0], k)
+  keep <- which(L > 0 & (L >= theta | seq_along(L) %in% top))
+  data.frame(
+    index = keep,
+    reason = ifelse(
+      L[keep] >= theta & keep %in% top, "both",
+      ifelse(L[keep] >= theta, "absolute", "top-k")
+    ),
+    stringsAsFactors = FALSE
+  )
+}
+
+## Evolution pattern of each theme from its links: as a target (periods
+## 2..T) Emergence / Continuation / Merging by in-degree, as a source
+## (periods 1..T-1) Disappearance / Continuation / Splitting by out-degree.
+## A theme in a middle period carries both roles.
+teClassify <- function(ids, order, n_periods, from, to) {
+  vapply(seq_along(ids), function(i) {
+    roles <- character(0)
+    if (order[i] > 1) {
+      indeg <- sum(to == ids[i])
+      roles <- c(roles, if (indeg == 0) "Emergence" else if (indeg == 1) "Continuation" else "Merging")
+    }
+    if (order[i] < n_periods) {
+      outdeg <- sum(from == ids[i])
+      roles <- c(roles, if (outdeg == 0) "Disappearance" else if (outdeg == 1) "Continuation" else "Splitting")
+    }
+    paste(unique(roles), collapse = " / ")
+  }, character(1))
+}
+
+## Maximal pathways: from each theme with successors and no predecessor to
+## the themes with no successor. Strength = product of L along the path.
+tePathways <- function(from, to, L, sizes, labels = names(sizes)) {
+  empty <- tibble::tibble(Pathway = character(0), Length = integer(0),
+                          Strength = numeric(0), `Cumulative size` = numeric(0))
+  if (length(from) == 0) {
+    return(empty)
+  }
+  starts <- setdiff(unique(from), unique(to))
+  out <- list()
+  walk <- function(path, strength) {
+    last <- path[length(path)]
+    nxt <- which(from == last)
+    if (length(nxt) == 0) {
+      out[[length(out) + 1]] <<- list(path = path, strength = strength)
+      return(invisible())
+    }
+    for (j in nxt) walk(c(path, to[j]), strength * L[j])
+  }
+  for (s in starts) walk(s, 1)
+  res <- tibble::tibble(
+    Pathway = vapply(out, function(p) paste(labels[match(p$path, names(sizes))], collapse = " → "), character(1)),
+    Length = vapply(out, function(p) length(p$path), integer(1)),
+    Strength = vapply(out, function(p) p$strength, numeric(1)),
+    `Cumulative size` = vapply(out, function(p) sum(sizes[p$path]), numeric(1))
+  )
+  res[order(-res$Strength, -res$Length), ]
+}
