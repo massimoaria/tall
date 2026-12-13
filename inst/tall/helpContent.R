@@ -2153,6 +2153,17 @@ helpContent <- function() {
 
     <h4>Keyness over Time</h4>
     <p>Each period is compared, with the <em>Two Corpus</em> keyness, either with the <strong>previous period</strong> (what entered the discourse; the first period has nothing to compare with) or with the <strong>rest of the corpus</strong>. The trajectory plots the frequency per 1000 tokens of the main keywords, which is comparable across periods while G&sup2; is not; the heatmap shows G&sup2; per period, positive for keywords and negative for anti-keywords. Periods with fewer than 5 documents are flagged: their keyness rests on very little text.</p>
+
+    <h4>Thematic Evolution</h4>
+    <p>A <em>Thematic Map</em> is built on each period, and the themes of consecutive periods are linked when they share terms (Aria et al., 2026b; <em>Science Mapping Analysis</em>, sec. 8.3).</p>
+    <ul>
+      <li>Inside each theme, the terms are weighted by their <strong>PageRank</strong> on the theme's own links. Each document is affiliated to the themes in proportion to the PageRank of its terms (a <strong>fuzzy</strong> affiliation); the <strong>fuzzy size</strong> of a theme is the number of documents it holds.</li>
+      <li>The <strong>lineage strength</strong> from a theme A to a theme B is L = &alpha; &middot; I<sub>w</sub> + (1 &minus; &alpha;) &middot; &Omega;: the <strong>weighted inclusion</strong> I<sub>w</sub> is the share of A's PageRank on the shared terms (how much of A goes on into B), the <strong>mutual importance</strong> &Omega; is how central the shared terms are in both.</li>
+      <li>A lineage is kept when L &ge; &theta; <strong>or</strong> it is among the k strongest of its source theme. &theta; is reported as a percentile of the corpus's lineage strengths: tune it to the corpus.</li>
+      <li>Each theme gets a pattern: <strong>Emergence</strong> (no predecessor), <strong>Continuation</strong>, <strong>Merging</strong> (several predecessors), <strong>Splitting</strong> (several successors), <strong>Disappearance</strong> (no successor). The <strong>Pathways</strong> table follows each line of themes from its start to its end; its strength is the product of the lineages along it.</li>
+      <li>Two periods are the default: with two periods there is a single transition, so raise <em>Periods</em> to follow longer lines.</li>
+    </ul>
+    <p><strong>Aria, M., et al. (2026b).</strong> <i>Rethinking Thematic Evolution in Science Mapping.</i> <strong>Journal of Informetrics</strong>.</p>
       </body>"
 
   return(list(

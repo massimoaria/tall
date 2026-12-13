@@ -14,6 +14,13 @@
     trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
     fewer than 5 documents are flagged.
 
+* New: **Over Time > Thematic Evolution** (Aria et al., 2026b): a thematic
+  map per period, a fuzzy affiliation of the documents to its themes, and the
+  lineages between the themes of consecutive periods (weighted inclusion,
+  mutual importance, dual threshold), with a Sankey diagram, the evolution
+  pattern of each theme (emergence, continuation, merging, splitting,
+  disappearance) and the pathways across periods.
+
 * New (Word Network, Thematic Map): **network statistics**. Tiles above the
   results give nodes, links, density, diameter, mean distance, transitivity,
   communities and modularity of the network shown; the Words table adds each

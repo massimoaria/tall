@@ -665,6 +665,7 @@ To ensure the functionality of Biblioshiny,
   values$otVocab <- NULL
   values$otSent <- NULL
   values$otKey <- NULL
+  values$otEvo <- NULL
 
   return(values)
 }

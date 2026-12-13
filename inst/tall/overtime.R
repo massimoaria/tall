@@ -298,7 +298,62 @@ overTimeUI <- function() {
     )
   )
 
-  list(vocabulary = vocabulary, sentiment = sentiment, keyness = keyness)
+  evolution <- tabItem(
+    tabName = "ot_evolution",
+    fluidPage(
+      overTimeHeader(
+        "Thematic Evolution",
+        "clock-rotate-left",
+        "otEvo",
+        list(
+          div(
+            class = "config-section",
+            div(class = "config-section-header", icon("gear"), "Main Configuration"),
+            numericInput("otEvoPeriods", "Periods:", value = 2, min = 2, max = 10, step = 1),
+            numericInput("otEvoAlpha", "Coverage vs. importance (\u03b1):", value = 0.5, min = 0, max = 1, step = 0.05),
+            numericInput("otEvoTheta", "Min lineage strength (\u03b8):", value = 0.10, min = 0, max = 1, step = 0.01),
+            numericInput("otEvoTopK", "Successors per theme (k):", value = 2, min = 1, max = 5, step = 1),
+            numericInput("otEvoNTerms", "Terms per period:", value = 250, min = 20, max = 1000, step = 10),
+            numericInput("otEvoMinFreq", "Min term frequency:", value = 5, min = 1, max = 50, step = 1),
+            numericInput("otEvoNLabel", "Words per theme:", value = 3, min = 1, max = 8, step = 1)
+          )
+        )
+      ),
+      fluidRow(column(12, uiOutput("otEvoSummary"))),
+      fluidRow(
+        tabsetPanel(
+          type = "tabs",
+          tabPanel(
+            title = "Evolution",
+            icon = icon("diagram-project"),
+            br(),
+            overTimeSpinner(plotlyOutput("otEvoSankey", height = "75vh", width = "95%"))
+          ),
+          tabPanel(title = "Themes", icon = icon("table"), br(), overTimeSpinner(DT::DTOutput("otEvoThemes"))),
+          tabPanel(title = "Lineages", icon = icon("table"), br(), overTimeSpinner(DT::DTOutput("otEvoLineages"))),
+          tabPanel(title = "Pathways", icon = icon("route"), br(), overTimeSpinner(DT::DTOutput("otEvoPathways"))),
+          tabPanel(
+            title = "Strategic Diagram",
+            icon = icon("map"),
+            br(),
+            uiOutput("otEvoMapPeriodUI"),
+            overTimeSpinner(plotlyOutput("otEvoMap", height = "70vh", width = "95%"))
+          ),
+          tabPanel(
+            title = "Network",
+            icon = icon("circle-nodes"),
+            br(),
+            uiOutput("otEvoNetPeriodUI"),
+            overTimeSpinner(visNetworkOutput("otEvoNet", height = "70vh"))
+          ),
+          tabPanel(title = "All Candidates", icon = icon("list"), br(), overTimeSpinner(DT::DTOutput("otEvoCandidates"))),
+          overTimeInfoTab(infoTexts$overtime)
+        )
+      )
+    )
+  )
+
+  list(vocabulary = vocabulary, sentiment = sentiment, keyness = keyness, evolution = evolution)
 }
 
 ## OVER TIME SERVER ----
@@ -673,6 +728,149 @@ overTimeServer <- function(input, output, session, values) {
       keyPlots(),
       "KeynessOverTime",
       "Keyness over Time"
+    )
+  })
+
+  ## Thematic Evolution ----
+  observeEvent(input$otEvoRun, {
+    req(values$dfTag)
+    axis <- overTimeAxis(max(2, input$otEvoPeriods))
+    if (is.null(axis)) {
+      return()
+    }
+    res <- tryCatch(
+      withProgress(message = "Thematic Evolution...", value = 0.5, {
+        thematicEvolution(
+          overTimeData(),
+          axis,
+          term = values$generalTerm,
+          n_terms = input$otEvoNTerms,
+          min_freq = input$otEvoMinFreq,
+          n_label_terms = input$otEvoNLabel,
+          alpha = input$otEvoAlpha,
+          theta = input$otEvoTheta,
+          top_k = input$otEvoTopK,
+          seed = values$random_seed
+        )
+      }),
+      error = function(e) {
+        showNotification(conditionMessage(e), type = "error", duration = 12)
+        NULL
+      }
+    )
+    if (is.null(res)) {
+      return()
+    }
+    res$axis <- axis
+    values$otEvo <- res
+  })
+
+  output$otEvoSummary <- renderUI({
+    req(values$otEvo)
+    res <- values$otEvo
+    line1 <- paste0(
+      nrow(res$themes), " themes across ", length(res$periods), " periods \u00b7 ",
+      res$n_retained, " of ", res$n_candidates, " possible lineages kept \u00b7 \u03b1 = ", res$alpha
+    )
+    line2 <- if (!is.na(res$theta_percentile)) {
+      paste0(
+        "\u03b8 = ", res$theta, " is the ", round(res$theta_percentile), "th percentile of this corpus's lineage strengths ",
+        "(the paper's 0.10 was the 25th of its own corpus): treat it as a starting point, not as a constant."
+      )
+    }
+    line3 <- if (res$single_transition) {
+      "With two periods there is one transition, so every pathway has length 2. Raise Periods to make the pathways informative."
+    }
+    line4 <- if (length(res$empty) > 0) {
+      paste0("No thematic map for: ", paste(res$empty, collapse = ", "), ".")
+    }
+    div(
+      style = "text-align: center; color: #666; margin-bottom: 10px;",
+      div(icon("clock"), overTimeAxisSummary(res$axis)),
+      div(line1),
+      if (!is.null(line2)) div(style = "font-size: 12px;", line2),
+      if (!is.null(line3)) div(style = "font-size: 12px; color: #856404;", line3),
+      if (!is.null(line4)) div(style = "font-size: 12px; color: #856404;", line4)
+    )
+  })
+
+  output$otEvoSankey <- renderPlotly({
+    req(values$otEvo)
+    teSankeyPlot(values$otEvo)
+  })
+
+  evoTable <- function(df, filename, digits = 3) {
+    DTformat(
+      df,
+      size = "100%",
+      filename = filename,
+      left = which(!vapply(df, is.numeric, logical(1))),
+      numeric = which(vapply(df, is.double, logical(1))),
+      round = digits
+    )
+  }
+
+  output$otEvoThemes <- renderDT(server = FALSE, {
+    req(values$otEvo)
+    evoTable(values$otEvo$themes %>% dplyr::select(-node_id, -order), "ThematicEvolutionThemes")
+  })
+
+  output$otEvoLineages <- renderDT(server = FALSE, {
+    req(values$otEvo)
+    evoTable(values$otEvo$lineages %>% dplyr::select(-source_id, -target_id), "ThematicEvolutionLineages")
+  })
+
+  output$otEvoPathways <- renderDT(server = FALSE, {
+    req(values$otEvo)
+    evoTable(values$otEvo$pathways, "ThematicEvolutionPathways")
+  })
+
+  output$otEvoCandidates <- renderDT(server = FALSE, {
+    req(values$otEvo)
+    evoTable(values$otEvo$candidates, "ThematicEvolutionCandidates")
+  })
+
+  output$otEvoMapPeriodUI <- renderUI({
+    req(values$otEvo)
+    selectInput("otEvoMapPeriod", "Period:", choices = values$otEvo$periods, width = "250px")
+  })
+
+  output$otEvoNetPeriodUI <- renderUI({
+    req(values$otEvo)
+    selectInput("otEvoNetPeriod", "Period:", choices = values$otEvo$periods, width = "250px")
+  })
+
+  output$otEvoMap <- renderPlotly({
+    req(values$otEvo, input$otEvoMapPeriod %in% values$otEvo$periods)
+    plotTM(values$otEvo$maps[[input$otEvoMapPeriod]]$df, size = 0.5)
+  })
+
+  output$otEvoNet <- renderVisNetwork({
+    req(values$otEvo, input$otEvoNetPeriod %in% values$otEvo$periods)
+    m <- values$otEvo$maps[[input$otEvoNetPeriod]]
+    net2vis(nodes = m$net$nodes, edges = m$net$edges, click = FALSE, noOverlap = TRUE)
+  })
+
+  observeEvent(input$otEvoExport, {
+    req(values$otEvo)
+    exportPlots(list(teSankeyPlot(values$otEvo)), "ThematicEvolution")
+  })
+
+  observeEvent(input$otEvoReport, {
+    if (is.null(values$otEvo)) {
+      popUp(type = "error")
+      return()
+    }
+    res <- values$otEvo
+    addToReport(
+      list(
+        res$themes %>% dplyr::select(-node_id, -order),
+        res$lineages %>% dplyr::select(-source_id, -target_id),
+        res$pathways
+      ),
+      list(teSankeyPlot(res)),
+      "ThematicEvolution",
+      "Thematic Evolution"
     )
   })
 }
