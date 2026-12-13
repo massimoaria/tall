@@ -337,3 +337,174 @@ overTimeVocabPlot <- function(df, metric = "Tokens") {
     ) %>%
     plotly::config(displaylogo = FALSE)
 }
+
+## Sentiment over Time ----
+
+overTimePolarityClasses <- c(
+  "Very Negative", "Negative", "Neutral", "Positive", "Very Positive"
+)
+
+## Polarity Detection run once on the documents that have a period (row order
+## matters to txt_sentiment, so the rows are filtered, never joined), then
+## summarised per period; and the NRC emotions summed per period, with shares
+## taken within each period.
+overTimeSentiment <- function(
+  dfTag,
+  axis,
+  language = "english",
+  lexicon_model = "huliu"
+) {
+  x <- overTimeRows(dfTag, axis)
+  sent <- sentimentAnalysis(x, language = language, lexicon_model = lexicon_model)
+  if (!is.list(sent)) {
+    stop("There is no polarity lexicon for this language.", call. = FALSE)
+  }
+  docs <- sent$sent_overall %>%
+    dplyr::select(doc_id, sentiment_polarity, doc_pol_clas) %>%
+    dplyr::mutate(
+      Period = axis$docs$period[match(doc_id, axis$docs$doc_id)],
+      scored = doc_id %in% sent$sent_data$doc_id
+    ) %>%
+    dplyr::filter(!is.na(Period))
+
+  classes <- docs %>%
+    dplyr::mutate(Class = factor(as.character(doc_pol_clas), levels = overTimePolarityClasses)) %>%
+    dplyr::count(Period, Class, name = "Documents", .drop = FALSE) %>%
+    dplyr::filter(!is.na(Class)) %>%
+    dplyr::group_by(Period) %>%
+    dplyr::mutate(Share = if (sum(Documents) > 0) 100 * Documents / sum(Documents) else 0) %>%
+    dplyr::ungroup()
+
+  periods <- docs %>%
+    dplyr::group_by(Period, .drop = FALSE) %>%
+    dplyr::summarise(
+      Documents = dplyr::n(),
+      `Scored documents` = sum(scored),
+      `Mean polarity` = mean(sentiment_polarity, na.rm = TRUE),
+      `Median polarity` = stats::median(sentiment_polarity, na.rm = TRUE),
+      .groups = "drop"
+    ) %>%
+    dplyr::left_join(
+      classes %>%
+        dplyr::mutate(Class = paste(Class, "%")) %>%
+        dplyr::select(Period, Class, Share) %>%
+        tidyr::pivot_wider(names_from = Class, values_from = Share),
+      by = "Period"
+    )
+
+  emotion_names <- names(emotion_colors())
+  emotions <- tibble::tibble(
+    Period = factor(character(0), levels = levels(axis$docs$period)),
+    Emotion = character(0),
+    Count = numeric(0),
+    Share = numeric(0)
+  )
+  emotion_note <- NULL
+  emo <- emotionAnalysis(x, language = language)
+  if (is.list(emo)) {
+    emotions <- emo$doc_emotions %>%
+      dplyr::mutate(Period = axis$docs$period[match(doc_id, axis$docs$doc_id)]) %>%
+      dplyr::filter(!is.na(Period)) %>%
+      tidyr::pivot_longer(dplyr::all_of(emotion_names), names_to = "Emotion", values_to = "Count") %>%
+      dplyr::group_by(Period, Emotion, .drop = FALSE) %>%
+      dplyr::summarise(Count = sum(Count), .groups = "drop") %>%
+      tidyr::complete(Period, Emotion = emotion_names, fill = list(Count = 0)) %>%
+      dplyr::filter(!is.na(Emotion)) %>%
+      dplyr::group_by(Period) %>%
+      dplyr::mutate(Share = if (sum(Count) > 0) 100 * Count / sum(Count) else 0) %>%
+      dplyr::ungroup()
+  } else {
+    emotion_note <- "No emotion lexicon is available for this language, or no lemma of the corpus is in it: only the polarity is shown."
+  }
+
+  list(
+    periods = periods,
+    classes = classes,
+    emotions = emotions,
+    emotion_note = emotion_note
+  )
+}
+
+overTimePolarityPlot <- function(periods, stat = "Mean polarity") {
+  plotly::plot_ly(
+    x = periods$Period,
+    y = periods[[stat]],
+    type = "scatter",
+    mode = "lines+markers",
+    line = list(color = "#4F7942", width = 2.5),
+    marker = list(color = "#4F7942", size = 8),
+    hovertemplate = paste0("%{x}<br>", stat, ": %{y:.3f}<extra></extra>")
+  ) %>%
+    plotly::layout(
+      title = list(
+        text = paste0(
+          "<b>", stat, " by period</b><br><sup>each document's score is squashed into (-1, 1), ",
+          "so long documents saturate: read a change as more positive documents, not as stronger feeling</sup>"
+        ),
+        x = 0.02
+      ),
+      xaxis = list(title = "Period", type = "category"),
+      yaxis = list(title = stat, range = c(-1, 1), zeroline = FALSE),
+      shapes = list(list(
+        type = "line", xref = "paper", x0 = 0, x1 = 1, y0 = 0, y1 = 0,
+        line = list(dash = "dash", color = "#999999", width = 1)
+      )),
+      plot_bgcolor = "white",
+      margin = list(t = 80)
+    ) %>%
+    plotly::config(displaylogo = FALSE)
+}
+
+overTimeClassesPlot <- function(classes) {
+  cols <- stats::setNames(polarity_colors(), overTimePolarityClasses)
+  p <- plotly::plot_ly()
+  for (cl in overTimePolarityClasses) {
+    d <- classes[classes$Class == cl, ]
+    p <- p %>%
+      plotly::add_bars(
+        x = d$Period, y = d$Share, name = cl,
+        marker = list(color = cols[[cl]], line = list(color = "#888888", width = 0.5)),
+        customdata = d$Documents,
+        hovertemplate = paste0(cl, ": %{y:.1f}% (%{customdata} docs)<extra></extra>")
+      )
+  }
+  p %>%
+    plotly::layout(
+      barmode = "stack",
+      title = list(text = "<b>Documents by polarity class</b>", x = 0.02),
+      xaxis = list(title = "Period", type = "category"),
+      yaxis = list(title = "% of documents", range = c(0, 100)),
+      plot_bgcolor = "white"
+    ) %>%
+    plotly::config(displaylogo = FALSE)
+}
+
+overTimeEmotionPlot <- function(emotions, value = "Share") {
+  cols <- emotion_colors()
+  title <- if (value == "Share") {
+    "<b>Emotion mix</b><br><sup>share of each emotion within the period</sup>"
+  } else {
+    "<b>Emotional lemmas</b><br><sup>raw counts grow with the size of the period</sup>"
+  }
+  p <- plotly::plot_ly()
+  for (em in names(cols)) {
+    d <- emotions[emotions$Emotion == em, ]
+    p <- p %>%
+      plotly::add_trace(
+        x = d$Period, y = d[[value]], name = em,
+        type = "scatter", mode = "lines", stackgroup = "one",
+        line = list(color = cols[[em]], width = 0.5),
+        fillcolor = cols[[em]],
+        hovertemplate = paste0(em, ": %{y:.1f}<extra></extra>")
+      )
+  }
+  p %>%
+    plotly::layout(
+      title = list(text = title, x = 0.02),
+      xaxis = list(title = "Period", type = "category"),
+      yaxis = list(title = if (value == "Share") "% of emotional lemmas" else "Count"),
+      plot_bgcolor = "white",
+      margin = list(t = 70)
+    ) %>%
+    plotly::config(displaylogo = FALSE)
+}

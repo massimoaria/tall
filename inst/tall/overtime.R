@@ -134,16 +134,85 @@ overTimeUI <- function() {
     )
   )
 
-  list(vocabulary = vocabulary)
+  sentiment <- tabItem(
+    tabName = "ot_sentiment",
+    fluidPage(
+      overTimeHeader(
+        "Sentiment over Time",
+        "clock-rotate-left",
+        "otSent",
+        list(
+          div(
+            class = "config-section",
+            div(class = "config-section-header", icon("gear"), "Main Configuration"),
+            overTimePeriodsInput("otSentPeriods"),
+            uiOutput("otSentLexicon"),
+            selectInput(
+              inputId = "otSentStat",
+              label = "Polarity:",
+              choices = c("Mean polarity", "Median polarity"),
+              selected = "Mean polarity"
+            ),
+            selectInput(
+              inputId = "otSentEmotionValue",
+              label = "Emotions as:",
+              choices = c("Share" = "Share", "Count" = "Count"),
+              selected = "Share"
+            )
+          )
+        )
+      ),
+      fluidRow(column(12, uiOutput("otSentSummary"))),
+      fluidRow(
+        tabsetPanel(
+          type = "tabs",
+          tabPanel(
+            title = "Polarity",
+            icon = icon("chart-line"),
+            br(),
+            overTimeSpinner(plotlyOutput("otSentPolarityPlot", height = "70vh", width = "95%"))
+          ),
+          tabPanel(
+            title = "Polarity Classes",
+            icon = icon("chart-column"),
+            br(),
+            overTimeSpinner(plotlyOutput("otSentClassesPlot", height = "70vh", width = "95%"))
+          ),
+          tabPanel(
+            title = "Emotions",
+            icon = icon("face-smile"),
+            br(),
+            uiOutput("otSentEmotionNote"),
+            overTimeSpinner(plotlyOutput("otSentEmotionPlot", height = "70vh", width = "95%"))
+          ),
+          tabPanel(
+            title = "Table",
+            icon = icon("table"),
+            br(),
+            overTimeSpinner(DT::DTOutput("otSentTable")),
+            br(),
+            overTimeSpinner(DT::DTOutput("otSentEmotionTable"))
+          ),
+          overTimeInfoTab(infoTexts$overtime)
+        )
+      )
+    )
+  )
+
+  list(vocabulary = vocabulary, sentiment = sentiment)
 }
 
 ## OVER TIME SERVER ----
 
 overTimeServer <- function(input, output, session, values) {
+  ## Time is a property of the documents: when Groups has re-keyed the
+  ## corpus, go back to the original documents.
+  overTimeData <- function() backToOriginalGroups(values$dfTag)
+
   ## The period axis, or NULL after telling the user why there is none.
   overTimeAxis <- function(nPeriods) {
     tryCatch(
-      overTimePeriods(values$dfTag, values$timeVariable, nPeriods),
+      overTimePeriods(overTimeData(), values$timeVariable, nPeriods),
       error = function(e) {
         showNotification(conditionMessage(e), type = "error", duration = 10)
         NULL
@@ -200,7 +269,7 @@ overTimeServer <- function(input, output, session, values) {
     }
     values$otVocab <- list(
       axis = axis,
-      table = overTimeVocabulary(values$dfTag, axis)
+      table = overTimeVocabulary(overTimeData(), axis)
     )
   })
 
@@ -247,5 +316,130 @@ overTimeServer <- function(input, output, session, values) {
       "VocabularyOverTime",
       "Vocabulary over Time"
     )
+  })
+
+  ## Sentiment over Time ----
+  output$otSentLexicon <- renderUI({
+    if (identical(values$language, "english")) {
+      selectInput(
+        inputId = "otSentLexiconModel",
+        label = "Select lexicon:",
+        choices = c("huliu", "loughran_mcdonald", "nrc"),
+        selected = "huliu"
+      )
+    }
+  })
+
+  observeEvent(input$otSentRun, {
+    req(values$dfTag)
+    axis <- overTimeAxis(input$otSentPeriods)
+    if (is.null(axis)) {
+      return()
+    }
+    lexicon <- if (is.null(input$otSentLexiconModel)) "huliu" else input$otSentLexiconModel
+    res <- tryCatch(
+      withProgress(message = "Sentiment over Time...", value = 0.5, {
+        overTimeSentiment(
+          overTimeData(),
+          axis,
+          language = values$language,
+          lexicon_model = lexicon
+        )
+      }),
+      error = function(e) {
+        showNotification(conditionMessage(e), type = "error", duration = 10)
+        NULL
+      }
+    )
+    if (is.null(res)) {
+      return()
+    }
+    res$axis <- axis
+    values$otSent <- res
+  })
+
+  output$otSentSummary <- renderUI({
+    req(values$otSent)
+    axisSummary(values$otSent$axis)
+  })
+
+  sentPlots <- function() {
+    res <- values$otSent
+    plots <- list(
+      overTimePolarityPlot(res$periods, input$otSentStat),
+      overTimeClassesPlot(res$classes)
+    )
+    if (nrow(res$emotions) > 0) {
+      plots <- c(plots, list(overTimeEmotionPlot(res$emotions, input$otSentEmotionValue)))
+    }
+    plots
+  }
+
+  output$otSentPolarityPlot <- renderPlotly({
+    req(values$otSent, input$otSentStat)
+    overTimePolarityPlot(values$otSent$periods, input$otSentStat)
+  })
+
+  output$otSentClassesPlot <- renderPlotly({
+    req(values$otSent)
+    overTimeClassesPlot(values$otSent$classes)
+  })
+
+  output$otSentEmotionNote <- renderUI({
+    req(values$otSent)
+    if (!is.null(values$otSent$emotion_note)) {
+      div(
+        style = "text-align: center; color: #856404; background: #fff3cd; padding: 8px; border-radius: 4px; margin: 0 40px 10px;",
+        icon("triangle-exclamation"),
+        values$otSent$emotion_note
+      )
+    }
+  })
+
+  output$otSentEmotionPlot <- renderPlotly({
+    req(values$otSent, nrow(values$otSent$emotions) > 0, input$otSentEmotionValue)
+    overTimeEmotionPlot(values$otSent$emotions, input$otSentEmotionValue)
+  })
+
+  output$otSentTable <- renderDT(server = FALSE, {
+    req(values$otSent)
+    DTformat(
+      values$otSent$periods,
+      size = "100%",
+      filename = "SentimentOverTime",
+      left = 1,
+      numeric = 2:ncol(values$otSent$periods),
+      round = 3,
+      filter = "none"
+    )
+  })
+
+  output$otSentEmotionTable <- renderDT(server = FALSE, {
+    req(values$otSent, nrow(values$otSent$emotions) > 0)
+    DTformat(
+      values$otSent$emotions,
+      size = "100%",
+      filename = "EmotionsOverTime",
+      left = 1:2,
+      numeric = 3:4,
+      round = 2
+    )
+  })
+
+  observeEvent(input$otSentExport, {
+    req(values$otSent)
+    exportPlots(sentPlots(), "SentimentOverTime")
+  })
+
+  observeEvent(input$otSentReport, {
+    if (is.null(values$otSent)) {
+      popUp(type = "error")
+      return()
+    }
+    list_df <- list(values$otSent$periods)
+    if (nrow(values$otSent$emotions) > 0) {
+      list_df <- c(list_df, list(values$otSent$emotions))
+    }
+    addToReport(list_df, sentPlots(), "SentimentOverTime", "Sentiment over Time")
   })
 }

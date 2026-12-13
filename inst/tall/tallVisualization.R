@@ -955,6 +955,11 @@ menuList <- function(menu) {
       "Vocabulary",
       tabName = "ot_vocabulary",
       icon = icon("chevron-right")
+    ),
+    menuSubItem(
+      "Sentiment",
+      tabName = "ot_sentiment",
+      icon = icon("chevron-right")
     )
   )
 
