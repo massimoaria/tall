@@ -2860,42 +2860,22 @@ documentsServer <- function(input, output, session, values, statsValues) {
     if (nrow(df) == 0) return(plotly_empty())
 
     # Build a Sankey-like network: Subject -> Verb -> Object
-    subjects <- unique(df$subject)
-    verbs <- unique(df$verb)
-    objects <- unique(df$object[df$object != ""])
-    all_nodes <- c(subjects, verbs, objects)
-
-    # Source: subject -> verb
-    sv_source <- match(df$subject, all_nodes) - 1
-    sv_target <- match(df$verb, all_nodes) - 1
-    sv_value <- df$freq
-
-    # Target: verb -> object
-    vo_source <- match(df$verb, all_nodes) - 1
-    vo_target <- match(df$object, all_nodes) - 1
-    vo_value <- df$freq
-
-    # Node colors
-    node_colors <- c(
-      rep("#4575B4", length(subjects)),
-      rep("#4F7942", length(verbs)),
-      rep("#D73027", length(objects))
-    )
+    sk <- svoSankeyData(df)
 
     values$svoSankeyPlot <- plot_ly(
       type = "sankey",
       orientation = "h",
       node = list(
-        label = all_nodes,
-        color = node_colors,
+        label = sk$label,
+        color = sk$color,
         pad = 15,
         thickness = 20,
         line = list(color = "black", width = 0.5)
       ),
       link = list(
-        source = c(sv_source, vo_source),
-        target = c(sv_target, vo_target),
-        value = c(sv_value, vo_value),
+        source = sk$source,
+        target = sk$target,
+        value = sk$value,
         color = "rgba(200,200,200,0.4)"
       )
     ) %>%
@@ -3806,4 +3786,32 @@ documentsServer <- function(input, output, session, values, statsValues) {
       popUp(type = "error")
     }
   })
+}
+
+# Nodes and links of the SVO Sankey. Each role has its own nodes, so a word
+# that is both a subject and an object ("it", "you") appears in both columns;
+# matching against one pooled vector sent its object links to the subject
+# node, making them run backwards.
+svoSankeyData <- function(df) {
+  subjects <- unique(df$subject)
+  verbs <- unique(df$verb)
+  objects <- unique(df$object)
+  n_s <- length(subjects)
+  n_v <- length(verbs)
+
+  s_idx <- match(df$subject, subjects) - 1
+  v_idx <- n_s + match(df$verb, verbs) - 1
+  o_idx <- n_s + n_v + match(df$object, objects) - 1
+
+  list(
+    label = c(subjects, verbs, objects),
+    color = c(
+      rep("#4575B4", n_s),
+      rep("#4F7942", n_v),
+      rep("#D73027", length(objects))
+    ),
+    source = c(s_idx, v_idx),
+    target = c(v_idx, o_idx),
+    value = c(df$freq, df$freq)
+  )
 }
