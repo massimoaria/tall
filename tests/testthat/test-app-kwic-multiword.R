@@ -55,3 +55,17 @@ test_that("the KWIC distribution counts every occurrence, merged or not", {
   }
   expect_equal(dist(nlp$withoutMultiwords(merged)), dist(x))
 })
+
+test_that("KWIC hit positions are counted on the same tokens as the length", {
+  coll <- app_env("collocation.R")
+  df <- data.frame(
+    doc_id = "d1", docSelected = TRUE,
+    lemma = c("a", ",", "b", ",", "c", ",", "room", ".", "d", "room", "."),
+    upos = c("NOUN", "PUNCT", "NOUN", "PUNCT", "NOUN", "PUNCT", "NOUN",
+             "PUNCT", "NOUN", "NOUN", "PUNCT")
+  )
+  res <- coll$calculatePlotDistribution(df, "lemma", "room", FALSE)
+  expect_equal(res$doc_length, 6)
+  expect_equal(res$hit_positions[[1]], c(4L, 6L))
+  expect_true(all(res$hit_positions[[1]] <= res$doc_length))
+})

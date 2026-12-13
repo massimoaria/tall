@@ -1298,17 +1298,21 @@ calculatePlotDistribution <- function(dfTag, term_col, query, case_sensitive) {
   df <- df %>%
     mutate(is_match = .data[[term_col]] == query)
 
-  # Calculate document-level statistics
-  # Exclude PUNCT, NUM, SYM, X from document length count
+  # Calculate document-level statistics. Length and hit positions are both
+  # counted on the same tokens: words, without PUNCT, NUM, SYM and X (a hit
+  # always counts, even if it is a number). Positions over all tokens against
+  # a length without punctuation put late hits past the end of the document.
   doc_stats <- df %>%
+    mutate(
+      is_match = !is.na(is_match) & is_match,
+      counted = is_match | !upos %in% c("PUNCT", "NUM", "SYM", "X")
+    ) %>%
     group_by(doc_id) %>%
     summarise(
       freq = sum(is_match),
-      # Count only content words (exclude punctuation, numbers, symbols)
-      doc_length = sum(!upos %in% c("PUNCT", "NUM", "SYM", "X")),
-      # Get actual token positions (not just indices)
-      hit_positions = list(which(is_match)),
-      first_pos = ifelse(any(is_match), min(which(is_match)), NA),
+      doc_length = sum(counted),
+      hit_positions = list(which(is_match[counted])),
+      first_pos = ifelse(any(is_match), min(which(is_match[counted])), NA),
       .groups = "drop"
     ) %>%
     rowwise() %>%
