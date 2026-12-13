@@ -2996,7 +2996,8 @@ wordsServer <- function(input, output, session, values, statsValues) {
       values$dfTag %>% filter(docSelected),
       term = values$generalTerm,
       dim = input$w2vDim,
-      iter = input$w2vIter
+      iter = input$w2vIter,
+      type = if (is.null(input$w2vMethod)) "cbow" else input$w2vMethod
     )
     ## w2vMatrix() drops word2vec's "</s>" sentinel row, whose untrained vector
     ## dominated the per-dimension statistics and the PCA of this very tab

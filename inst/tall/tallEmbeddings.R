@@ -1,4 +1,6 @@
-w2vTraining <- function(x, term = "lemma", dim = 100, iter = 20) {
+w2vTraining <- function(x, term = "lemma", dim = 100, iter = 20,
+                        type = c("cbow", "skip-gram")) {
+  type <- match.arg(type)
   # Filter tokens excluding those with upos PUNCT or X
   x <- x %>%
     filter(!upos %in% c("PUNCT", "X")) %>%
@@ -14,7 +16,7 @@ w2vTraining <- function(x, term = "lemma", dim = 100, iter = 20) {
 
   w2v_model <- word2vec(
     x = word_list,
-    type = "cbow",
+    type = type,
     dim = dim,
     iter = iter,
     stopwords = stopwords,
