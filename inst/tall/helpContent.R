@@ -1073,6 +1073,9 @@ helpContent <- function() {
     <h4><em>Exp_Freq (Expected Frequency)</em></h4>
     <p>The <strong>expected frequency</strong> is the count you would expect in the target corpus given the word's frequency in the reference corpus and the relative sizes of the two corpora. A large gap between the observed and the expected frequency indicates keyness.</p>
 
+    <h4><em>Freq_Group1, Freq_Group2, Per1000_Group1, Per1000_Group2 (two corpora)</em></h4>
+    <p>When two groups of the corpus are compared, the table gives the word's <strong>raw frequency in each group</strong> and its <strong>frequency per 1000 tokens</strong>, which is the one to compare when the groups differ in size. The tests use the raw counts and the size of each group, so swapping Group 1 and Group 2 keeps the same significant terms with the opposite sign.</p>
+
     <h4><em>RDF (Relative Document Frequency)</em></h4>
     <p>The <strong>Relative Document Frequency</strong> is the proportion of documents in the target corpus that contain the word. It separates words that occur often in a few documents from words that are spread across many, which tells you about vocabulary consistency and dispersion.</p>
 

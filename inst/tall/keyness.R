@@ -621,6 +621,8 @@ keynessServer <- function(input, output, session, values) {
             Sig_corrected,
             Obs_Freq,
             Exp_Freq,
+            ptw_target,
+            ptw_ref,
             G2,
             RDF,
             RateRatio,
@@ -642,6 +644,20 @@ keynessServer <- function(input, output, session, values) {
             PMI = round(PMI, 3),
             DeltaP = round(DeltaP, 3)
           )
+
+        ## Two corpora: the raw frequency in each group and per 1000 tokens
+        ## (comparable across groups of different size); with a reference
+        ## list, the observed and expected frequencies.
+        results$results <- if (approach == "two_corpus") {
+          results$results %>%
+            dplyr::mutate(ptw_target = round(ptw_target, 3), ptw_ref = round(ptw_ref, 3)) %>%
+            dplyr::rename(
+              Freq_Group1 = Obs_Freq, Freq_Group2 = Exp_Freq,
+              Per1000_Group1 = ptw_target, Per1000_Group2 = ptw_ref
+            )
+        } else {
+          results$results %>% dplyr::select(-ptw_target, -ptw_ref)
+        }
       })
       values$keyness_results <- results
     },
@@ -902,13 +918,11 @@ tall_keyness_analysis <- function(
       dplyr::filter(keyness_group == 2 & upos %in% upos_list) %>%
       nrow()
 
-    # Calculate normalization ratio to scale corpus 2 to corpus 1 size
-    normalization_ratio <- n_tokens_corpus1 / n_tokens_corpus2
-
-    # Print corpus sizes for user information
-    message(sprintf("Corpus 1 size: %d tokens", n_tokens_corpus1))
-    message(sprintf("Corpus 2 size: %d tokens", n_tokens_corpus2))
-    message(sprintf("Normalization ratio: %.4f", normalization_ratio))
+    # The 2x2 tables use the raw counts and the two corpus sizes: the
+    # expected frequencies account for the different sizes. (Scaling corpus 2
+    # to the size of corpus 1 changed the sample the tests see, so swapping
+    # the groups changed which terms were significant.)
+    corpus_sizes <- c(n_tokens_corpus1, n_tokens_corpus2)
 
     # Calculate frequencies for corpus 1
     freq_corpus1 <- dfTag %>%
@@ -931,16 +945,17 @@ tall_keyness_analysis <- function(
       ungroup() %>%
       dplyr::filter(nchar(term_col) > min.char) %>%
       dplyr::rename(token = term_col) %>%
-      dplyr::mutate(expFreq = expFreq_raw * normalization_ratio)
+      dplyr::mutate(expFreq = expFreq_raw)
 
     # Join the two frequency tables
     # Keep all tokens from both corpora
     freq_table <- freq_corpus1 %>%
       full_join(freq_corpus2 %>% select(token, expFreq), by = "token") %>%
-      # Replace NA values with 1 to avoid calculation errors
+      # A term absent from one corpus has frequency 0 there (the measures
+      # below guard their logarithms and ratios)
       dplyr::mutate(
-        obsFreq = ifelse(is.na(obsFreq), 1, obsFreq),
-        expFreq = ifelse(is.na(expFreq), 1, expFreq)
+        obsFreq = ifelse(is.na(obsFreq), 0, obsFreq),
+        expFreq = ifelse(is.na(expFreq), 0, expFreq)
       ) %>%
       # Select top N tokens by sum of frequencies
       dplyr::mutate(total_freq = obsFreq + expFreq) %>%
@@ -953,18 +968,26 @@ tall_keyness_analysis <- function(
   # Calculate contingency table statistics and keyness measures
   # ============================================================================
 
+  # Column totals: the two corpus sizes when both are known (two corpora),
+  # otherwise the totals of the terms compared
+  if (!exists("corpus_sizes", inherits = FALSE)) {
+    corpus_sizes <- c(sum(freq_table$obsFreq), sum(freq_table$expFreq))
+  }
+
   # Calculate contingency table statistics
   stats_tb2 <- freq_table %>%
     dplyr::mutate(
-      C1 = sum(obsFreq),
-      C2 = sum(expFreq),
+      C1 = corpus_sizes[1],
+      C2 = corpus_sizes[2],
       N = C1 + C2
     ) %>%
     dplyr::mutate(
       R1 = obsFreq + expFreq,
       R2 = N - R1,
-      O11 = ifelse(obsFreq == 0, 0.1, obsFreq),
-      O12 = R1 - O11,
+      # raw counts, 0 included, treated alike in the two corpora (G2 and the
+      # ratios carry their own small constants; MI and PMI are undefined at 0)
+      O11 = obsFreq,
+      O12 = expFreq,
       O21 = C1 - O11,
       O22 = C2 - O12,
       E11 = (R1 * C1) / N,
@@ -980,7 +1003,7 @@ tall_keyness_analysis <- function(
       Rws = nrow(.),
       # Fisher's exact test (vectorized with mapply)
       p = mapply(function(a, b, c, d) {
-        fisher.test(matrix(c(a, b, c, d), ncol = 2, byrow = TRUE))$p.value
+        fisher.test(matrix(round(c(a, b, c, d)), ncol = 2, byrow = TRUE))$p.value
       }, O11, O12, O21, O22),
       # Per thousand word frequencies
       ptw_target = O11 / C1 * 1000,
@@ -992,9 +1015,9 @@ tall_keyness_analysis <- function(
         (O22 - E22)^2 / E22,
       # Keyness measures
       phi = sqrt(X2 / N),
-      MI = log2(O11 / E11),
+      MI = ifelse(O11 > 0, log2(O11 / E11), NA_real_),
       t.score = (O11 - E11) / sqrt(O11),
-      PMI = log2((O11 / N) / (((O11 + O12) / N) * ((O11 + O21) / N))),
+      PMI = ifelse(O11 > 0, log2((O11 / N) / (((O11 + O12) / N) * ((O11 + O21) / N))), NA_real_),
       DeltaP = (O11 / R1) - (O21 / R2),
       LogOddsRatio = log(
         ((O11 + 0.5) * (O22 + 0.5)) / ((O12 + 0.5) * (O21 + 0.5))
@@ -1011,7 +1034,7 @@ tall_keyness_analysis <- function(
       DifferenceCoefficient = RateDifference /
         ((O11 / (C1 * 1000)) + (O12 / (C2 * 1000))),
       OddsRatio = ((O11 + 0.5) * (O22 + 0.5)) / ((O12 + 0.5) * (O21 + 0.5)),
-      LLR = 2 * (O11 * log(O11 / E11)),
+      LLR = ifelse(O11 > 0, 2 * (O11 * log(O11 / E11)), 0),
       RDF = abs((O11 / C1) - (O12 / C2)),
       PDiff = abs(ptw_target - ptw_ref) / ((ptw_target + ptw_ref) / 2) * 100,
       SignedDKL = ifelse(O11 > 0, O11 * log(O11 / ((O11 + O12) / 2)), 0) -
@@ -1099,12 +1122,7 @@ tall_keyness_analysis <- function(
     approach = approach,
     correction = correction,
     corpus1_size = if (approach == "two_corpus") n_tokens_corpus1 else NULL,
-    corpus2_size = if (approach == "two_corpus") n_tokens_corpus2 else NULL,
-    normalization_ratio = if (approach == "two_corpus") {
-      normalization_ratio
-    } else {
-      NULL
-    }
+    corpus2_size = if (approach == "two_corpus") n_tokens_corpus2 else NULL
   ))
 }
 
