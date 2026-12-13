@@ -236,9 +236,32 @@ summarySpecialEntities <- function(resList, type = "all") {
   )
 }
 
+## Terms of a user list, matched against the corpus column `vocab`. A term
+## found as written is kept; otherwise it is normalised the way the corpus
+## text is (spaces trimmed, curly single quotes as straight apostrophes) and,
+## failing that, also lower-cased, since the column may have been folded.
+## A term that matches in no form is left as written.
+normalizeListTerms <- function(terms, vocab) {
+  terms <- as.character(terms)
+  vocab <- unique(as.character(vocab))
+  clean <- gsub("[\u2018\u2019]", "'", trimws(terms))
+  lower <- tolower(clean)
+  ifelse(
+    terms %in% vocab, terms,
+    ifelse(clean %in% vocab, clean, ifelse(lower %in% vocab, lower, terms))
+  )
+}
+
 ## Custom Lists merging
 mergeCustomLists <- function(df, custom_lists, term = "lemma") {
   if (!is.null(custom_lists)) {
+    if (term %in% names(custom_lists)) {
+      custom_lists[[term]] <- normalizeListTerms(custom_lists[[term]], df[[term]])
+      custom_lists$upos <- trimws(custom_lists$upos)
+      # One tag per term: a term listed twice (also after normalising) would
+      # duplicate its tokens in the join below
+      custom_lists <- custom_lists[!duplicated(custom_lists[[term]]), , drop = FALSE]
+    }
     switch(
       term,
       "lemma" = {
@@ -332,7 +355,8 @@ applySynonymsReplacement <- function(dfTag, synonyms_df, term_type = "lemma") {
 
     # Add each synonym to the replacement map with target and upos
     for (syn in synonyms) {
-      replacement_map[[tolower(as.character(syn))]] <- list(
+      key <- tolower(gsub("[\u2018\u2019]", "'", trimws(as.character(syn))))
+      replacement_map[[key]] <- list(
         target = as.character(target_term),
         upos = as.character(upos_tag)
       )
