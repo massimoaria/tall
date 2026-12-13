@@ -24,6 +24,10 @@
   and the size of each group) instead of failing with "No valid data to
   plot after removing NAs".
 
+* Co-word network, Thematic Map and Thematic Evolution no longer fail when the
+  automatic link pruning finds no break in the link weights (no link is pruned
+  then); Thematic Evolution now reports why a period produced no map.
+
 * TALL AI is available in the four Over Time views and in Aspect Sentiment.
 
 * Report: the exported Excel file starts with an Info sheet recording the
