@@ -412,6 +412,7 @@ preprocessingUI <- function() {
                   ".xlsx"
                 )
               ),
+              uiOutput("custTermBothUI"),
               hr(),
               # Download buttons section
               fluidRow(
@@ -577,6 +578,7 @@ preprocessingUI <- function() {
                   ".xlsx"
                 )
               ),
+              uiOutput("synonymsBothUI"),
               hr(),
               helpText(
                 uiOutput("synonymsStats")
@@ -1505,8 +1507,9 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         values$generalTerm,
         values$corpus_description,
         values$token_lowercase,
-        values$lemma_lowercase
-      )
+        values$lemma_lowercase,
+      synonyms = values$synonyms_log
+)
       popUp(title = "Saved in your working folder", type = "saved")
     }
   )
@@ -1992,8 +1995,9 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         values$generalTerm,
         values$corpus_description,
         values$token_lowercase,
-        values$lemma_lowercase
-      )
+        values$lemma_lowercase,
+      synonyms = values$synonyms_log
+)
       popUp(title = "Saved in your working folder", type = "saved")
     }
   )
@@ -2124,6 +2128,23 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
 
   proxy1 <- dataTableProxy("posTagSelectData")
 
+  ## "Also match on tokens/lemmas": the other term column too
+  otherTermLabel <- function() {
+    if (identical(values$generalTerm, "lemma")) "tokens" else "lemmas"
+  }
+
+  output$custTermBothUI <- renderUI({
+    checkboxInput("custTermBoth", paste("Also match on", otherTermLabel()), value = FALSE)
+  })
+
+  output$synonymsBothUI <- renderUI({
+    checkboxInput(
+      "synonymsBoth",
+      paste("Also merge in the", sub("s$", "", otherTermLabel()), "column"),
+      value = FALSE
+    )
+  })
+
   customListMerging <- eventReactive(
     {
       input$custTermListRun
@@ -2133,7 +2154,7 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
       values$dfTag <- mergeCustomLists(
         values$dfTag,
         values$custom_lists,
-        values$generalTerm
+        if (isTRUE(input$custTermBoth)) "both" else values$generalTerm
       )
       statsValues <- updateStats(
         values$dfTag,
@@ -2195,8 +2216,9 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         values$generalTerm,
         values$corpus_description,
         values$token_lowercase,
-        values$lemma_lowercase
-      )
+        values$lemma_lowercase,
+      synonyms = values$synonyms_log
+)
       popUp(title = "Saved in your working folder", type = "saved")
     }
   )
@@ -2262,8 +2284,9 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         values$generalTerm,
         values$corpus_description,
         values$token_lowercase,
-        values$lemma_lowercase
-      )
+        values$lemma_lowercase,
+      synonyms = values$synonyms_log
+)
       popUp(title = "Saved in your working folder", type = "saved")
     }
   )
@@ -2337,8 +2360,19 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
   })
 
   output$synonymsStats <- renderUI({
+    applied <- if (!is.null(values$synonyms_log) && nrow(values$synonyms_log) > 0) {
+      tagList(
+        h5(strong("Already applied to this corpus"), style = "color: #4F7942;"),
+        HTML(paste0(
+          values$synonyms_log$target, " \u2190 ",
+          gsub(";", ", ", values$synonyms_log$synonyms),
+          collapse = "<br/>"
+        )),
+        br(), br()
+      )
+    }
     if (is.null(synonyms_data())) {
-      return("No file loaded")
+      return(tagList(applied, "No file loaded"))
     }
 
     data <- synonyms_data()
@@ -2346,6 +2380,7 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
     n_synonyms <- sum(!is.na(data[, -(1:2)]))
 
     tagList(
+      applied,
       h5(strong("Statistics"), style = "color: #4F7942;"),
       HTML(paste0(
         "Target terms: ",
@@ -2373,11 +2408,13 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
       )
 
       # Apply synonyms replacement
+      syn_term <- if (isTRUE(input$synonymsBoth)) "both" else values$generalTerm
       values$dfTag <- applySynonymsReplacement(
         dfTag = values$dfTag,
         synonyms_df = synonyms_data(),
-        term_type = values$generalTerm
+        term_type = syn_term
       )
+      values$synonyms_log <- synonymsLog(values$synonyms_log, synonyms_data())
 
       values$menu <- 2
       statsValues <- updateStats(
@@ -2390,8 +2427,7 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         title = "Success",
         text = paste(
           "Synonyms replacement completed!",
-          "Modified column:",
-          paste0(values$generalTerm, "."),
+          if (syn_term == "both") "Modified columns: lemma and token." else paste0("Modified column: ", values$generalTerm, "."),
           "PoS tags (upos) have been updated for replaced terms."
         ),
         type = "success",
@@ -2889,8 +2925,9 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         values$generalTerm,
         values$corpus_description,
         values$token_lowercase,
-        values$lemma_lowercase
-      )
+        values$lemma_lowercase,
+      synonyms = values$synonyms_log
+)
       popUp(title = "Saved in your working folder", type = "saved")
     }
   )
@@ -3050,8 +3087,9 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         values$generalTerm,
         values$corpus_description,
         values$token_lowercase,
-        values$lemma_lowercase
-      )
+        values$lemma_lowercase,
+      synonyms = values$synonyms_log
+)
       popUp(title = "Saved in your working folder", type = "saved")
     }
   )
@@ -3387,8 +3425,9 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         values$generalTerm,
         values$corpus_description,
         values$token_lowercase,
-        values$lemma_lowercase
-      )
+        values$lemma_lowercase,
+      synonyms = values$synonyms_log
+)
       popUp(title = "Saved in your working folder", type = "saved")
     }
   )
