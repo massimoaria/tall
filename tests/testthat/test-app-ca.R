@@ -1,6 +1,7 @@
 test_that("CA axis titles show the inertia of the plotted dimensions", {
   skip_if_not_installed("plotly")
   skip_if_not_installed("ca")
+  skip_if_not_installed("tibble")
   suppressPackageStartupMessages({
     library(ggplot2)
     library(plotly)
