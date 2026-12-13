@@ -1,5 +1,16 @@
 # tall (development version)
 
+* Correspondence Analysis: **the axis percentages and the inertia table now
+  show the classic explained inertia** (eigenvalue = squared singular value,
+  over the total inertia). Earlier versions applied Benzécri's correction, an
+  MCA formula, using the singular values and the number of words, so the
+  percentages did not measure the dimensions. The "Singular Values" tab is now
+  "Explained Inertia", with eigenvalues and cumulative inertia. Coordinates,
+  contributions and clusters do not change.
+
+* Bug fix (Overview): Yule's K subtracted the number of types instead of the
+  number of tokens, which overstated it; the value shown changes.
+
 * Bug fix (KWIC): after Multi-Word, KWIC missed every occurrence of a word
   inside a compound, and the collocates of "room" listed its own compound
   ("hotel room"). KWIC now reads the text as written; the merges stay for the
