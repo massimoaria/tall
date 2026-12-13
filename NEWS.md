@@ -14,6 +14,13 @@
     trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
     fewer than 5 documents are flagged.
 
+* New: **Documents > Sentiment Analysis > Aspect Sentiment**. An aspect is a
+  noun (or the multi-word containing it); its opinions are the lexicon words
+  the dependency tree links to it in the sentence (modifier, predicate, verb
+  object or subject, conjunctions), with negation ("not clean"). For each
+  aspect: mentions, positive and negative opinions, net score and top words,
+  with a detail view of its opinion words and sentences.
+
 * New: **Over Time > Thematic Evolution** (Aria et al., 2026b): a thematic
   map per period, a fuzzy affiliation of the documents to its themes, and the
   lineages between the themes of consecutive periods (weighted inclusion,
