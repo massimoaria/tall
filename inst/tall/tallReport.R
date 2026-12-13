@@ -174,3 +174,42 @@ addSheetToReport <- function(
 }
 
 
+
+## Provenance of a report: what corpus and model its sheets come from and
+## when it was generated -- the "Info" sheet put first in the workbook.
+reportInfo <- function(dfTag, language = NULL, treebank = NULL, term = NULL,
+                       sheets = character(0), version = NULL, time = Sys.time()) {
+  val <- function(x) if (is.null(x) || length(x) == 0 || all(is.na(x)) || !nzchar(x[1])) NA_character_ else as.character(x[1])
+  docs <- tokens <- NA_character_
+  if (is.data.frame(dfTag) && nrow(dfTag) > 0) {
+    sel <- if ("docSelected" %in% names(dfTag)) dfTag[dfTag$docSelected, , drop = FALSE] else dfTag
+    docs <- format(length(unique(sel$doc_id)), big.mark = ",")
+    tokens <- format(nrow(sel), big.mark = ",")
+  }
+  info <- data.frame(
+    Item = c("Software", "Generated", "Documents", "Tokens", "Language", "Model (treebank)", "Term", "Sheets"),
+    Value = c(
+      if (is.null(version)) "TALL" else paste("TALL", version),
+      format(time, "%Y-%m-%d %H:%M"),
+      docs, tokens, val(language), val(treebank), val(term),
+      if (length(sheets)) paste(sheets, collapse = ", ") else NA_character_
+    ),
+    stringsAsFactors = FALSE
+  )
+  info[!is.na(info$Value), , drop = FALSE]
+}
+
+## Writes the Info sheet and moves it first.
+addInfoSheet <- function(wb, info, sheetname = "Info") {
+  if (sheetname %in% openxlsx::sheets(wb)) {
+    openxlsx::removeWorksheet(wb, sheetname)
+  }
+  openxlsx::addWorksheet(wb, sheetname, gridLines = FALSE)
+  openxlsx::writeData(wb, sheetname, "TALL report", startRow = 1, startCol = 1)
+  openxlsx::addStyle(wb, sheetname, openxlsx::createStyle(fontSize = 14, textDecoration = "bold"), rows = 1, cols = 1)
+  openxlsx::writeDataTable(wb, sheetname, info, startRow = 3, startCol = 1, tableStyle = "TableStyleMedium20")
+  openxlsx::setColWidths(wb, sheetname, cols = 1:2, widths = c(22, 80))
+  n <- length(openxlsx::sheets(wb))
+  openxlsx::worksheetOrder(wb) <- c(n, seq_len(n - 1))
+  wb
+}
