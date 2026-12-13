@@ -26,6 +26,7 @@ files <- c(
   "overview.R",
   "featureroles.R",
   "keyness.R",
+  "overtime.R",
   "collocation.R",
   "words.R",
   "documents.R",
@@ -244,6 +245,9 @@ server <- function(input, output, session) {
 
   ### KEYNESS ----
   keynessServer(input, output, session, values)
+
+  ### OVER TIME ----
+  overTimeServer(input, output, session, values)
 
   ## WORDS ----
   wordsServer(input, output, session, values, statsValues)

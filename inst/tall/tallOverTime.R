@@ -256,3 +256,84 @@ overTimeAxisSummary <- function(axis) {
   }
   txt
 }
+
+## The rows of the selected documents that have a period, with the period
+## in `.period` (a name no user feature is likely to have).
+overTimeRows <- function(dfTag, axis) {
+  x <- dfTag %>% dplyr::filter(docSelected)
+  x$.period <- axis$docs$period[match(x$doc_id, axis$docs$doc_id)]
+  x[!is.na(x$.period), , drop = FALSE]
+}
+
+## Vocabulary over Time ----
+
+## Overview statistics shown per period: label = valueBoxesIndices() name.
+overTimeVocabMetrics <- c(
+  "Documents" = "nDoc",
+  "Sentences" = "nSentences",
+  "Tokens" = "nTokens",
+  "Types" = "nDictionary",
+  "Lemmas" = "nLemmas",
+  "Doc avg length (tokens)" = "avgDocLengthTokens",
+  "Sent avg length (tokens)" = "avgSentLengthTokens",
+  "TTR (%)" = "TTR",
+  "Hapax (%)" = "hapax",
+  "Guiraud index" = "guiraud",
+  "Lexical density (%)" = "lexical_density",
+  "Nominal ratio" = "nominal_ratio",
+  "Gini index" = "gini_index",
+  "Yule's K" = "yule_k"
+)
+
+## The Overview statistics computed on each period's own documents.
+overTimeVocabulary <- function(dfTag, axis) {
+  x <- overTimeRows(dfTag, axis)
+  rows <- lapply(levels(axis$docs$period), function(p) {
+    slice <- x[x$.period == p, , drop = FALSE]
+    vb <- if (nrow(slice) > 0) suppressWarnings(valueBoxesIndices(slice)) else list()
+    vals <- lapply(overTimeVocabMetrics, function(k) {
+      v <- vb[[k]]
+      if (is.null(v) || length(v) == 0) NA_real_ else as.numeric(v)
+    })
+    tibble::as_tibble(c(list(Period = p), vals))
+  })
+  out <- dplyr::bind_rows(rows)
+  out$Period <- factor(out$Period, levels = levels(axis$docs$period))
+  out
+}
+
+## Lexical richness measures that fall as a text grows.
+overTimeLengthSensitive <- c("TTR (%)", "Hapax (%)", "Guiraud index")
+
+overTimeVocabPlot <- function(df, metric = "Tokens") {
+  subtitle <- if (metric %in% overTimeLengthSensitive) {
+    "falls as a text grows: read it against Tokens before calling a change in it a change in the corpus"
+  } else {
+    ""
+  }
+  plotly::plot_ly(
+    x = df$Period,
+    y = df[[metric]],
+    type = "scatter",
+    mode = "lines+markers",
+    fill = "tozeroy",
+    fillcolor = "rgba(79,121,66,0.12)",
+    line = list(color = "#4F7942", width = 2.5),
+    marker = list(color = "#4F7942", size = 8),
+    hovertemplate = paste0("%{x}<br>", metric, ": %{y}<extra></extra>")
+  ) %>%
+    plotly::layout(
+      title = list(
+        text = paste0(
+          "<b>", metric, " by period</b>",
+          if (nzchar(subtitle)) paste0("<br><sup>", subtitle, "</sup>") else ""
+        ),
+        x = 0.02
+      ),
+      xaxis = list(title = "Period", type = "category"),
+      yaxis = list(title = metric, rangemode = "normal"),
+      plot_bgcolor = "white",
+      margin = list(t = 70)
+    ) %>%
+    plotly::config(displaylogo = FALSE)
+}

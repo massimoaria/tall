@@ -89,3 +89,38 @@ test_that("overTimePeriods prefers the date aggregation and refuses what it cann
   expect_error(env$overTimePeriods(bad, "year"), "neither a date nor a number")
   expect_error(env$overTimePeriods(make_docs(c(NA_real_, NA_real_)), "year"), "no axis")
 })
+
+overtime_corpus <- function() {
+  set.seed(11)
+  docs <- data.frame(doc_id = paste0("d", 1:9),
+                     year = rep(c(2001, 2002, 2003), each = 3))
+  do.call(rbind, lapply(seq_len(nrow(docs)), function(i) {
+    n <- 20 + 10 * i
+    data.frame(
+      doc_id = docs$doc_id[i], year = docs$year[i],
+      paragraph_id = 1L, sentence_id = rep(1:2, length.out = n),
+      sentence = "s", token_id = as.character(seq_len(n)),
+      token = sample(c("hotel", "room", "staff", "good", "bad", "clean",
+                       "dirty", "great", "awful", "nice"), n, TRUE),
+      upos = sample(c("NOUN", "ADJ", "VERB", "PUNCT"), n, TRUE),
+      docSelected = TRUE, POSSelected = TRUE, stringsAsFactors = FALSE
+    )
+  })) |> transform(lemma = token)
+}
+
+test_that("Vocabulary over Time equals the Overview run on each period", {
+  env <- app_env("tallOverTime.R")
+  env$valueBoxesIndices <- app_env("tallOverview.R")$valueBoxesIndices
+  x <- overtime_corpus()
+  ax <- env$overTimePeriods(x, "year")
+  v <- env$overTimeVocabulary(x, ax)
+  expect_equal(as.character(v$Period), c("2001", "2002", "2003"))
+  expect_equal(v$Documents, c(3, 3, 3))
+  ref <- suppressWarnings(env$valueBoxesIndices(x[x$year == 2002, ]))
+  expect_equal(v$Tokens[2], ref$nTokens)
+  expect_equal(v$`Yule's K`[2], ref$yule_k)
+  expect_equal(v$`TTR (%)`[2], ref$TTR)
+  expect_equal(sum(v$Tokens), nrow(x[x$upos != "PUNCT", ]))
+  skip_if_not_installed("plotly")
+  expect_s3_class(env$overTimeVocabPlot(v, "TTR (%)"), "plotly")
+})

@@ -11,6 +11,7 @@ files <- c(
   "tallTopicModel.R",
   "tallEmbeddings.R",
   "tallSentiment.R",
+  "tallOverTime.R",
   "tallReport.R",
   "tallVisualization.R",
   "tallLanguages.R",
@@ -25,6 +26,7 @@ files <- c(
   "overview.R",
   "featureroles.R",
   "keyness.R",
+  "overtime.R",
   "words.R",
   "collocation.R",
   "documents.R",
@@ -149,6 +151,7 @@ preprocessing_ui <- preprocessingUI()
 words_ui <- wordsUI()
 documents_ui <- documentsUI()
 fg_ui <- filters_groupsUI()
+overtime_ui <- overTimeUI()
 
 body <- dashboardBody(
   customTheme(),
@@ -263,6 +266,9 @@ body <- dashboardBody(
 
     ### Extractive Summarization ----
     documents_ui$ext_summ,
+
+    ## OVER TIME ----
+    overtime_ui$vocabulary,
 
     ## REPORT ----
     reportUI(),
