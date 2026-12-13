@@ -577,7 +577,33 @@ editServer <- function(input, output, session, values, statsValues) {
   EXTINFOloading <- eventReactive(input$extInfoRun, {
     req(input$extInfoFile)
     file_extinfo <- input$extInfoFile$datapath
-    values$txt <- loadExtInfo(file_extinfo, values$txt)
+    res <- tryCatch(
+      loadExtInfo(file_extinfo, values$txt),
+      error = function(e) e
+    )
+    if (inherits(res, "error")) {
+      popUpGeneric(
+        title = "Error",
+        type = "error",
+        color = c("#913333"),
+        subtitle = conditionMessage(res),
+        btn_labels = "OK"
+      )
+      return(NULL)
+    }
+    info <- attr(res, "extInfo")
+    attr(res, "extInfo") <- NULL
+    values$txt <- res
+    popUpGeneric(
+      title = "External information added",
+      type = if (info$matched < info$n_docs) "warning" else "success",
+      color = c("#1d8fe1"),
+      subtitle = paste0(
+        "Matched ", info$matched, " of ", info$n_docs, " documents. ",
+        "Columns: ", paste(info$added, collapse = ", "), "."
+      ),
+      btn_labels = "OK"
+    )
   })
 
   output$extInfoData <- DT::renderDT({

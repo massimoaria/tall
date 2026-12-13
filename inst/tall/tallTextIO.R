@@ -993,9 +993,38 @@ samplingText <- function(txt, n) {
 loadExtInfo <- function(file, txt) {
   df <- readxl::read_excel(file)
 
+  if (!"doc_id" %in% names(df)) {
+    stop("The file has no 'doc_id' column.", call. = FALSE)
+  }
+  df$doc_id <- as.character(df$doc_id)
+  if (anyDuplicated(df$doc_id)) {
+    stop(
+      "Some doc_id values appear more than once in the file: ",
+      paste(head(unique(df$doc_id[duplicated(df$doc_id)]), 5), collapse = ", "),
+      call. = FALSE
+    )
+  }
+
+  matched <- sum(txt$doc_id %in% df$doc_id)
+  if (matched == 0) {
+    stop("None of the doc_id values in the file match the corpus.", call. = FALSE)
+  }
+
+  # The corpus' own columns cannot be overwritten; any other column already
+  # present (e.g. from a previous load) is replaced instead of becoming .x/.y
+  protected <- c("text", "text_original", "doc_selected")
+  df <- df[, setdiff(names(df), protected), drop = FALSE]
+  replaced <- setdiff(intersect(names(df), names(txt)), "doc_id")
+
   txt <- txt %>%
+    dplyr::select(-dplyr::all_of(replaced)) %>%
     left_join(df, by = "doc_id")
 
+  attr(txt, "extInfo") <- list(
+    matched = matched,
+    n_docs = nrow(txt),
+    added = setdiff(names(df), "doc_id")
+  )
   return(txt)
 }
 
