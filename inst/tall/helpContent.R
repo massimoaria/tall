@@ -2166,6 +2166,24 @@ helpContent <- function() {
     <p><strong>Aria, M., et al. (2026b).</strong> <i>Rethinking Thematic Evolution in Science Mapping.</i> <strong>Journal of Informetrics</strong>.</p>
       </body>"
 
+
+  aspectsentiment <- "<body>
+    <h3>Aspect Sentiment</h3>
+    <p><strong>Aspect Sentiment</strong> tells <em>what</em> the opinions are about. An <strong>aspect</strong> is a noun (or a multi-word containing it, e.g. <em>front desk</em>); its <strong>opinions</strong> are the words of the polarity lexicon (adjectives, verbs or nouns) that the <strong>dependency tree</strong> links to it within a sentence. Polarity Detection, instead, scores each whole document.</p>
+    <h4>How an opinion is linked to an aspect</h4>
+    <ul>
+      <li><strong>amod</strong>: an adjective modifying the noun (<em>a dirty room</em>);</li>
+      <li><strong>predicate</strong>: an adjective or noun predicated of the subject (<em>the staff was friendly</em>, <em>the stay was a disaster</em>);</li>
+      <li><strong>xcomp</strong>: an adjective completing a verb (<em>the room looked clean</em>);</li>
+      <li><strong>verb</strong>: an opinion verb and its object, or its subject when there is no object (<em>we loved the view</em>, <em>the shower leaked</em>);</li>
+      <li><strong>conj</strong>: conjoined opinions share the aspect (<em>clean but small</em>), conjoined subjects or objects share the opinion (<em>staff and service were great</em>).</li>
+    </ul>
+    <p>A negation depending on the opinion word flips its sign and is shown with it (<em>not clean</em>). The tree is read as parsed, before the Multi-Word merge.</p>
+    <h4>Results</h4>
+    <p>The aspects with most opinions are kept (<em>Aspects</em>), plus those listed in <em>Also include</em>. For each: mentions (sentences where the noun occurs), documents, positive and negative opinions, and the <strong>net score</strong> (positive &minus; negative) / (positive + negative). <em>Detail</em> shows the opinion words and the sentences of one aspect.</p>
+    <p><strong>Limits</strong>: implicit opinions (<em>the room had no window</em>) and opinions spread over several sentences are not found; the result depends on the quality of the dependency parse and of the lexicon.</p>
+      </body>"
+
   return(list(
     importmenu = importmenu,
     split = split,
@@ -2195,6 +2213,7 @@ helpContent <- function() {
     polaritydetection = polaritydetection,
     emotionanalysis = emotionanalysis,
     summarization = summarization,
-    overtime = overtime
+    overtime = overtime,
+    aspectsentiment = aspectsentiment
   ))
 }
