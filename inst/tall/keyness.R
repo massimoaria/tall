@@ -1125,16 +1125,15 @@ plot_tall_keyness <- function(
   N = 10,
   approach = "reference_corpus"
 ) {
-  # Get top N and bottom N keywords
-  top <- assoc_tb3 %>%
+  # Get top N and bottom N keywords. With fewer than 2N terms the two halves
+  # would share rows (drawn twice, as doubled bars): cut where they meet.
+  sorted <- assoc_tb3 %>%
     dplyr::ungroup() %>%
-    dplyr::arrange(desc(.data[[measure]])) %>%
-    dplyr::slice_head(n = N)
-
-  bot <- assoc_tb3 %>%
-    dplyr::ungroup() %>%
-    dplyr::arrange(desc(.data[[measure]])) %>%
-    dplyr::slice_tail(n = N)
+    dplyr::arrange(desc(.data[[measure]]))
+  n_terms <- nrow(sorted)
+  n_top <- min(N, n_terms)
+  top <- sorted %>% dplyr::slice_head(n = n_top)
+  bot <- sorted %>% dplyr::slice_tail(n = min(N, n_terms - n_top))
 
   names(top)[which(names(top) %in% measure)] <- "Measure"
   names(bot)[which(names(bot) %in% measure)] <- "Measure"
@@ -1159,7 +1158,7 @@ plot_tall_keyness <- function(
     geom_bar(stat = "identity") +
     geom_text(
       aes(
-        y = ifelse(Measure > 0, Measure - 50, Measure + 50),
+        y = Measure / 2,
         label = round(Measure, 1)
       ),
       color = "white",
