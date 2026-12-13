@@ -952,8 +952,10 @@ overviewServer <- function(input, output, session, values, statsValues) {
     if (!is.null(values$dfTag) && "feats" %in% names(values$dfTag)) {
       morphFeatures <- c("Tense", "Mood", "Number", "Person", "VerbForm",
                           "Degree", "Gender", "Case", "Voice", "Definite", "PronType")
+      # Same documents as the on-screen plot: only the selected ones
+      feats <- values$dfTag$feats[values$dfTag$docSelected]
       morphData <- lapply(morphFeatures, function(feat) {
-        vals <- parseMorphFeatures(values$dfTag$feats, feat)
+        vals <- parseMorphFeatures(feats, feat)
         vals <- vals[!is.na(vals) & vals != ""]
         if (length(vals) > 0) {
           tab <- sort(table(vals), decreasing = TRUE)
