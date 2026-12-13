@@ -300,10 +300,10 @@ valueBoxesIndices <- function(x) {
 
   # 14 Yule’s K (Misura della diversità lessicale)
   words <- x$token[x$token != ""] # Remove empty strings
-  word_freq <- table(words)
-  M1 <- length(word_freq)
-  M2 <- sum(word_freq^2)
-  K <- 10000 * (M2 - M1) / (length(words)^2)
+  word_freq <- as.numeric(table(words))
+  M1 <- sum(word_freq) # number of tokens
+  M2 <- sum(word_freq^2) # sum over types of the squared frequencies
+  K <- 10000 * (M2 - M1) / (M1^2)
 
   obj <- list(
     nDoc = nDoc,
