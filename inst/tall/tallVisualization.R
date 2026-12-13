@@ -935,6 +935,11 @@ menuList <- function(menu) {
         "Emotion Detection",
         tabName = "d_emo",
         icon = icon("chevron-right")
+      ),
+      menuSubItem(
+        "Aspect Sentiment",
+        tabName = "d_aspect",
+        icon = icon("chevron-right")
       )
     ),
     menuItem(

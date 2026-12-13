@@ -1407,3 +1407,56 @@ aspectSentiment <- function(
   }
   aspectSummary(links, tree, mw, term, n_aspects, user_aspects)
 }
+
+## Diverging bars: negative opinions to the left, positive to the right,
+## the net score at the end of each bar.
+aspectBarPlot <- function(aspects, n = 30) {
+  d <- utils::head(aspects, n)
+  d$aspect <- factor(d$aspect, levels = rev(d$aspect))
+  score_txt <- ifelse(is.na(d$score), "—", formatC(d$score, format = "f", digits = 2))
+  plotly::plot_ly(d, y = ~aspect) %>%
+    plotly::add_bars(
+      x = ~ -negative, name = "Negative", orientation = "h",
+      marker = list(color = "#D32F2F"),
+      customdata = ~negative,
+      hovertemplate = "%{y}: %{customdata} negative<extra></extra>"
+    ) %>%
+    plotly::add_bars(
+      x = ~positive, name = "Positive", orientation = "h",
+      marker = list(color = "#388E3C"),
+      text = score_txt, textposition = "outside",
+      hovertemplate = paste0("%{y}: %{x} positive<br>net score ", score_txt, "<extra></extra>")
+    ) %>%
+    plotly::layout(
+      barmode = "relative",
+      title = list(text = "<b>Opinions per aspect</b><br><sup>negative to the left, positive to the right; net score at the end of each bar</sup>", x = 0.02),
+      xaxis = list(title = "opinions", tickformat = "d", zeroline = TRUE),
+      yaxis = list(title = ""),
+      plot_bgcolor = "white",
+      margin = list(t = 70, l = 120)
+    ) %>%
+    plotly::config(displaylogo = FALSE)
+}
+
+## Top opinion words of one aspect, on one side.
+aspectOpinionPlot <- function(pairs, aspect, positive = TRUE, n = 15) {
+  d <- pairs[pairs$aspect == aspect & (if (positive) pairs$polarity > 0 else pairs$polarity < 0), , drop = FALSE]
+  d <- d %>% dplyr::group_by(opinion) %>% dplyr::summarise(n = sum(n), .groups = "drop") %>%
+    dplyr::arrange(-n, opinion) %>% utils::head(n)
+  if (nrow(d) == 0) {
+    return(plotly::plotly_empty() %>% plotly::layout(title = list(
+      text = if (positive) "No positive opinions." else "No negative opinions."
+    )))
+  }
+  d$opinion <- factor(d$opinion, levels = rev(d$opinion))
+  plotly::plot_ly(d, x = ~n, y = ~opinion, type = "bar", orientation = "h",
+                  marker = list(color = if (positive) "#388E3C" else "#D32F2F"),
+                  hovertemplate = "%{y}: %{x}<extra></extra>") %>%
+    plotly::layout(
+      title = list(text = if (positive) "<b>Positive opinions</b>" else "<b>Negative opinions</b>", x = 0.02),
+      xaxis = list(title = "count", tickformat = "d"),
+      yaxis = list(title = ""),
+      plot_bgcolor = "white"
+    ) %>%
+    plotly::config(displaylogo = FALSE)
+}

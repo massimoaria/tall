@@ -27,6 +27,7 @@ files <- c(
   "featureroles.R",
   "keyness.R",
   "overtime.R",
+  "aspect.R",
   "collocation.R",
   "words.R",
   "documents.R",
@@ -248,6 +249,9 @@ server <- function(input, output, session) {
 
   ### OVER TIME ----
   overTimeServer(input, output, session, values)
+
+  ### ASPECT SENTIMENT ----
+  aspectServer(input, output, session, values)
 
   ## WORDS ----
   wordsServer(input, output, session, values, statsValues)

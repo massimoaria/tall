@@ -666,6 +666,7 @@ To ensure the functionality of Biblioshiny,
   values$otSent <- NULL
   values$otKey <- NULL
   values$otEvo <- NULL
+  values$aspectSent <- NULL
 
   return(values)
 }

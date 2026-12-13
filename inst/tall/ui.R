@@ -27,6 +27,7 @@ files <- c(
   "featureroles.R",
   "keyness.R",
   "overtime.R",
+  "aspect.R",
   "words.R",
   "collocation.R",
   "documents.R",
@@ -260,6 +261,9 @@ body <- dashboardBody(
 
     ### Emotion Detection ----
     documents_ui$emotion,
+
+    ### Aspect Sentiment ----
+    aspectUI(),
 
     ### Abstractive Summarization ----
     documents_ui$abs_summ,
