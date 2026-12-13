@@ -358,7 +358,7 @@ keynessServer <- function(input, output, session, values) {
         distinct(upos) %>%
         pull(upos)
 
-      if (approach == "refrence_corpus") {
+      if (approach == "reference_corpus") {
         upos <- intersect(
           available_upos,
           c("NOUN", "VERB", "ADJ", "ADV")
