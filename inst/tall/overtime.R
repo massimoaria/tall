@@ -63,6 +63,24 @@ overTimePeriodsInput <- function(id) {
   )
 }
 
+## The TALL AI tab of a view: `id` is the stem of its htmlOutput.
+overTimeAITab <- function(id) {
+  tabPanel(
+    title = "TALL AI", icon = icon("robot"),
+    br(),
+    fluidPage(fluidRow(column(
+      12,
+      br(),
+      shinycssloaders::withSpinner(
+        htmlOutput(paste0(id, "_GeminiUI")),
+        caption = HTML("<br><strong>Thinking...</strong>"),
+        image = "ai_small2.gif",
+        color = "#4F7942"
+      )
+    )))
+  )
+}
+
 overTimeInfoTab <- function(html) {
   tabPanel(
     title = "Info & References",
@@ -128,6 +146,7 @@ overTimeUI <- function() {
             br(),
             overTimeSpinner(DT::DTOutput("otVocabTable"))
           ),
+          overTimeAITab("otVocab"),
           overTimeInfoTab(infoTexts$overtime)
         )
       )
@@ -193,6 +212,7 @@ overTimeUI <- function() {
             br(),
             overTimeSpinner(DT::DTOutput("otSentEmotionTable"))
           ),
+          overTimeAITab("otSent"),
           overTimeInfoTab(infoTexts$overtime)
         )
       )
@@ -292,6 +312,7 @@ overTimeUI <- function() {
             br(),
             overTimeSpinner(DT::DTOutput("otKeyShapeTable"))
           ),
+          overTimeAITab("otKey"),
           overTimeInfoTab(infoTexts$overtime)
         )
       )
@@ -347,6 +368,7 @@ overTimeUI <- function() {
             overTimeSpinner(visNetworkOutput("otEvoNet", height = "70vh"))
           ),
           tabPanel(title = "All Candidates", icon = icon("list"), br(), overTimeSpinner(DT::DTOutput("otEvoCandidates"))),
+          overTimeAITab("otEvo"),
           overTimeInfoTab(infoTexts$overtime)
         )
       )
@@ -382,7 +404,11 @@ overTimeServer <- function(input, output, session, values) {
     )
   }
 
-  addToReport <- function(list_df, plots, sheetname, title) {
+  addToReport <- function(list_df, plots, sheetname, title, ai = NULL) {
+    ## the TALL AI interpretation first, when one was asked
+    if (!is.null(ai) && !identical(ai, "\u231b Thinking...")) {
+      list_df <- c(list(string_to_sentence_df(ai)), list_df)
+    }
     res <- addDataScreenWb(list_df, wb = values$wb, sheetname = sheetname)
     owd <- setwd(tempdir())
     on.exit(setwd(owd))
@@ -415,12 +441,23 @@ overTimeServer <- function(input, output, session, values) {
   }
 
   ## Vocabulary over Time ----
+  ## TALL AI box of each view (the prompt and the dispatch are in tallAI.R)
+  aiBox <- function(field) {
+    values$gemini_model_parameters <- geminiParameterPrompt(values, input$sidebarmenu, input)
+    geminiOutput(title = "", content = values[[field]], values)
+  }
+  output$otVocab_GeminiUI <- renderUI(aiBox("otVocabGemini"))
+  output$otSent_GeminiUI <- renderUI(aiBox("otSentGemini"))
+  output$otKey_GeminiUI <- renderUI(aiBox("otKeyGemini"))
+  output$otEvo_GeminiUI <- renderUI(aiBox("otEvoGemini"))
+
   observeEvent(input$otVocabRun, {
     req(values$dfTag)
     axis <- overTimeAxis(input$otVocabPeriods)
     if (is.null(axis)) {
       return()
     }
+    values$otVocabGemini <- NULL # a new run makes the previous interpretation stale
     values$otVocab <- list(
       axis = axis,
       table = overTimeVocabulary(overTimeData(), axis)
@@ -468,7 +505,8 @@ overTimeServer <- function(input, output, session, values) {
       list(values$otVocab$table),
       list(vocabPlot()),
       "VocabularyOverTime",
-      "Vocabulary over Time"
+      "Vocabulary over Time",
+      ai = values$otVocabGemini
     )
   })
 
@@ -509,6 +547,7 @@ overTimeServer <- function(input, output, session, values) {
       return()
     }
     res$axis <- axis
+    values$otSentGemini <- NULL # a new run makes the previous interpretation stale
     values$otSent <- res
   })
 
@@ -594,7 +633,7 @@ overTimeServer <- function(input, output, session, values) {
     if (nrow(values$otSent$emotions) > 0) {
       list_df <- c(list_df, list(values$otSent$emotions))
     }
-    addToReport(list_df, sentPlots(), "SentimentOverTime", "Sentiment over Time")
+    addToReport(list_df, sentPlots(), "SentimentOverTime", "Sentiment over Time", ai = values$otSentGemini)
   })
 
   ## Keyness over Time ----
@@ -631,6 +670,7 @@ overTimeServer <- function(input, output, session, values) {
     })
     res$axis <- axis
     res$top_n <- input$otKeyTopN
+    values$otKeyGemini <- NULL # a new run makes the previous interpretation stale
     values$otKey <- res
     if (nrow(res$keyness) == 0) {
       msg <- if (nrow(axis$periods) < 2) {
@@ -727,7 +767,8 @@ overTimeServer <- function(input, output, session, values) {
       list(values$otKey$shape, values$otKey$keyness),
       keyPlots(),
       "KeynessOverTime",
-      "Keyness over Time"
+      "Keyness over Time",
+      ai = values$otKeyGemini
     )
   })
 
@@ -762,6 +803,7 @@ overTimeServer <- function(input, output, session, values) {
       return()
     }
     res$axis <- axis
+    values$otEvoGemini <- NULL # a new run makes the previous interpretation stale
     values$otEvo <- res
   })
 
@@ -870,7 +912,8 @@ overTimeServer <- function(input, output, session, values) {
       ),
       list(teSankeyPlot(res)),
       "ThematicEvolution",
-      "Thematic Evolution"
+      "Thematic Evolution",
+      ai = values$otEvoGemini
     )
   })
 }

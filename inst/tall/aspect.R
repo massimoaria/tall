@@ -47,6 +47,7 @@ aspectUI <- function() {
           ),
           tabPanel(title = "Pairs", icon = icon("table"), br(), overTimeSpinner(DT::DTOutput("aspectPairs"))),
           tabPanel(title = "Occurrences", icon = icon("list"), br(), overTimeSpinner(DT::DTOutput("aspectOccurrences"))),
+          overTimeAITab("aspect"),
           overTimeInfoTab(infoTexts$aspectsentiment)
         )
       )
@@ -87,6 +88,7 @@ aspectServer <- function(input, output, session, values) {
         NULL
       }
     )
+    values$aspectGemini <- NULL # a new run makes the previous interpretation stale
     values$aspectSent <- res
   })
 
@@ -169,6 +171,11 @@ aspectServer <- function(input, output, session, values) {
     aspectOpinionPlot(values$aspectSent$pairs, input$aspectPick, FALSE)
   })
 
+  output$aspect_GeminiUI <- renderUI({
+    values$gemini_model_parameters <- geminiParameterPrompt(values, input$sidebarmenu, input)
+    geminiOutput(title = "", content = values$aspectGemini, values)
+  })
+
   output$aspectSentences <- renderDT(server = FALSE, {
     req(values$aspectSent, input$aspectPick)
     occ <- values$aspectSent$occurrences[values$aspectSent$occurrences$aspect == input$aspectPick, ]
@@ -202,8 +209,12 @@ aspectServer <- function(input, output, session, values) {
       return()
     }
     a <- values$aspectSent
+    list_df <- list(aspectLabels(a$aspects), aspectLabels(a$pairs), aspectLabels(a$occurrences), a$doc_aspects)
+    if (!is.null(values$aspectGemini) && !identical(values$aspectGemini, "\u231b Thinking...")) {
+      list_df <- c(list(string_to_sentence_df(values$aspectGemini)), list_df)
+    }
     res <- addDataScreenWb(
-      list(aspectLabels(a$aspects), aspectLabels(a$pairs), aspectLabels(a$occurrences), a$doc_aspects),
+      list_df,
       wb = values$wb,
       sheetname = "AspectSentiment"
     )

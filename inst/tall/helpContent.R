@@ -2170,7 +2170,8 @@ helpContent <- function() {
       <li>Two periods are the default: with two periods there is a single transition, so raise <em>Periods</em> to follow longer lines.</li>
     </ul>
     <p><strong>Aria, M., et al. (2026b).</strong> <i>Rethinking Thematic Evolution in Science Mapping.</i> <strong>Journal of Informetrics</strong>.</p>
-      </body>"
+          <p><strong>TALL AI</strong>: each view has a TALL AI tab that sends the view's results (the tables, period by period) to Gemini for an interpretation; the interpretation goes into the report with the view.</p>
+    </body>"
 
 
   aspectsentiment <- "<body>
@@ -2188,7 +2189,8 @@ helpContent <- function() {
     <h4>Results</h4>
     <p>The aspects with most opinions are kept (<em>Aspects</em>), plus those listed in <em>Also include</em>. For each: mentions (sentences where the noun occurs), documents, positive and negative opinions, and the <strong>net score</strong> (positive &minus; negative) / (positive + negative). <em>Detail</em> shows the opinion words and the sentences of one aspect.</p>
     <p><strong>Limits</strong>: implicit opinions (<em>the room had no window</em>) and opinions spread over several sentences are not found; the result depends on the quality of the dependency parse and of the lexicon.</p>
-      </body>"
+          <p><strong>TALL AI</strong>: the TALL AI tab sends the aspect table to Gemini for an interpretation, which goes into the report with the results.</p>
+    </body>"
 
   return(list(
     importmenu = importmenu,
