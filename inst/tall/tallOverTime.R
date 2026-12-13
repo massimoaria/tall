@@ -838,3 +838,217 @@ tePathways <- function(from, to, L, sizes, labels = names(sizes)) {
   )
   res[order(-res$Strength, -res$Length), ]
 }
+
+## The thematic map of one period and its themes: the Thematic Map's own
+## partition; terms below min_freq leave their theme (no re-clustering).
+tePeriodModel <- function(slice, term, n_terms, min_freq, n_label_terms, seed) {
+  tm <- tryCatch(
+    suppressWarnings(suppressMessages(tallThematicmap(
+      slice, term = term, group = "doc_id", n = n_terms, seed = seed
+    ))),
+    error = function(e) NULL
+  )
+  if (is.null(tm) || !is.data.frame(tm$net$nodes) || nrow(tm$net$nodes) == 0) {
+    return(NULL)
+  }
+  nodes <- tm$net$nodes[tm$net$nodes$value >= min_freq, , drop = FALSE]
+  if (nrow(nodes) == 0) {
+    return(NULL)
+  }
+  freq <- stats::setNames(nodes$value, nodes$label)
+  edges <- data.frame(a = tm$net$edges$term_from, b = tm$net$edges$term_to, w = tm$net$edges$sC)
+  edges <- edges[edges$a %in% nodes$label & edges$b %in% nodes$label, , drop = FALSE]
+
+  cids <- sort(unique(nodes$group))
+  pr_list <- lapply(cids, function(h) teClusterPagerank(nodes$label[nodes$group == h], edges))
+  labels <- vapply(pr_list, function(pr) {
+    o <- order(-pr, names(pr))
+    paste(utils::head(names(pr)[o], n_label_terms), collapse = "; ")
+  }, character(1))
+
+  kept <- slice[slice[[term]] %in% nodes$label, , drop = FALSE]
+  docs <- unique(slice$doc_id)
+  doc_terms <- lapply(stats::setNames(docs, docs), function(d) unique(kept[[term]][kept$doc_id == d]))
+  u <- teFuzzyMembership(pr_list, freq, doc_terms)
+
+  list(
+    cids = cids,
+    labels = labels,
+    pr = pr_list,
+    size = colSums(u),
+    n_docs = length(docs),
+    tm = tm
+  )
+}
+
+## Thematic evolution along the period axis. Only consecutive periods (among
+## those that produced a thematic map) are compared.
+thematicEvolution <- function(
+  dfTag,
+  axis,
+  term = "lemma",
+  n_terms = 250,
+  min_freq = 5,
+  n_label_terms = 3,
+  alpha = 0.5,
+  theta = 0.10,
+  top_k = 2,
+  seed = 1234
+) {
+  P <- levels(axis$docs$period)
+  if (length(P) < 2) {
+    stop(
+      "Thematic evolution needs at least two periods: there is nothing to evolve between one. Raise Periods, or check the Time variable.",
+      call. = FALSE
+    )
+  }
+  x <- overTimeRows(dfTag, axis)
+  models <- list()
+  for (p in P) {
+    m <- tePeriodModel(x[x$.period == p, , drop = FALSE], term, n_terms, min_freq, n_label_terms, seed)
+    if (!is.null(m)) {
+      models[[p]] <- m
+    }
+  }
+  empty <- setdiff(P, names(models))
+  if (length(models) < 2) {
+    stop(
+      "Fewer than two periods produced a thematic map",
+      if (length(empty) > 0) paste0(" (empty: ", paste(empty, collapse = ", "), ")") else "",
+      ". The periods may hold too little text, or Min term frequency may be too high for them.",
+      call. = FALSE
+    )
+  }
+  used <- names(models)
+  T <- length(used)
+
+  themes <- dplyr::bind_rows(lapply(seq_len(T), function(o) {
+    m <- models[[o]]
+    tibble::tibble(
+      Period = used[o],
+      Theme = m$labels,
+      `Fuzzy size` = as.numeric(m$size),
+      Terms = vapply(m$pr, length, integer(1)),
+      `Total PageRank` = vapply(m$pr, sum, numeric(1)),
+      node_id = paste0(o, ":", m$cids),
+      order = o
+    )
+  }))
+
+  cand <- list()
+  for (o in seq_len(T - 1)) {
+    A <- models[[o]]
+    B <- models[[o + 1]]
+    for (i in seq_along(A$cids)) {
+      lin <- t(vapply(B$pr, function(prB) teLineage(A$pr[[i]], prB, alpha), numeric(3)))
+      kept <- teDualThreshold(lin[, "L"], theta, top_k)
+      cand[[length(cand) + 1]] <- tibble::tibble(
+        `From period` = used[o],
+        `To period` = used[o + 1],
+        Source = A$labels[i],
+        Target = B$labels,
+        source_id = paste0(o, ":", A$cids[i]),
+        target_id = paste0(o + 1, ":", B$cids),
+        `Weighted inclusion` = lin[, "Iw"],
+        `Mutual importance` = lin[, "Omega"],
+        `Lineage strength` = lin[, "L"],
+        Retained = seq_along(B$cids) %in% kept$index,
+        `Retained by` = ifelse(
+          seq_along(B$cids) %in% kept$index,
+          kept$reason[match(seq_along(B$cids), kept$index)],
+          ""
+        )
+      )
+    }
+  }
+  candidates <- dplyr::bind_rows(cand)
+  links <- candidates[candidates$Retained, , drop = FALSE]
+
+  themes$Pattern <- teClassify(themes$node_id, themes$order, T, links$source_id, links$target_id)
+  ps <- themes$Pattern[match(links$source_id, themes$node_id)]
+  pt <- themes$Pattern[match(links$target_id, themes$node_id)]
+  links$Pattern <- ifelse(ps == pt, ps, paste(ps, "→", pt))
+
+  sizes <- stats::setNames(themes$`Fuzzy size`, themes$node_id)
+  pathways <- tePathways(links$source_id, links$target_id, links$`Lineage strength`,
+                         sizes, labels = themes$Theme)
+
+  nonzero <- candidates$`Lineage strength`[candidates$`Lineage strength` > 0]
+  list(
+    themes = themes,
+    lineages = links %>% dplyr::select(-Retained),
+    candidates = candidates %>% dplyr::select(-source_id, -target_id),
+    pathways = pathways,
+    maps = lapply(models, function(m) m$tm),
+    periods = used,
+    empty = empty,
+    n_docs = vapply(models, function(m) m$n_docs, numeric(1)),
+    n_candidates = length(nonzero),
+    n_retained = nrow(links),
+    theta_percentile = if (length(nonzero) > 0) 100 * mean(nonzero < theta) else NA_real_,
+    alpha = alpha,
+    theta = theta,
+    single_transition = T == 2
+  )
+}
+
+## Sankey of the retained lineages: blocks sized by the flows they carry,
+## links as wide as the lineage strength, one colour per theme.
+teSankeyPlot <- function(res) {
+  th <- res$themes
+  T <- length(res$periods)
+  cols <- rep(colorlist(), length.out = nrow(th))
+  y <- stats::ave(seq_len(nrow(th)), th$order, FUN = function(i) (seq_along(i) - 0.5) / length(i))
+  xpos <- if (T > 1) (th$order - 1) / (T - 1) else rep(0.5, nrow(th))
+  xpos <- pmin(pmax(xpos, 0.001), 0.999)
+  l <- res$lineages[res$lineages$`Lineage strength` > 0, ]
+  src <- match(l$source_id, th$node_id) - 1
+  tgt <- match(l$target_id, th$node_id) - 1
+  hex_alpha <- function(col, a) {
+    rgb <- grDevices::col2rgb(col)
+    sprintf("rgba(%d,%d,%d,%.2f)", rgb[1, ], rgb[2, ], rgb[3, ], a)
+  }
+  headers <- lapply(seq_len(T), function(o) {
+    list(
+      x = if (T > 1) (o - 1) / (T - 1) else 0.5, y = 1.06, xref = "paper", yref = "paper",
+      text = paste0("<b>", res$periods[o], "</b>"), showarrow = FALSE,
+      xanchor = if (o == 1) "left" else if (o == T) "right" else "center"
+    )
+  })
+  plotly::plot_ly(
+    type = "sankey",
+    arrangement = "fixed",
+    node = list(
+      label = th$Theme,
+      x = xpos,
+      y = y,
+      color = cols,
+      pad = 12,
+      thickness = 18,
+      line = list(color = "white", width = 0.5),
+      customdata = paste0(
+        th$Period, "<br>Fuzzy size ", round(th$`Fuzzy size`, 1), " documents<br>", th$Pattern
+      ),
+      hovertemplate = "<b>%{label}</b><br>%{customdata}<extra></extra>"
+    ),
+    link = list(
+      source = src,
+      target = tgt,
+      value = l$`Lineage strength`,
+      color = hex_alpha(cols[src + 1], 0.45),
+      customdata = paste0(
+        "L ", round(l$`Lineage strength`, 3),
+        " · I<sub>w</sub> ", round(l$`Weighted inclusion`, 3),
+        " · Ω ", round(l$`Mutual importance`, 3),
+        "<br>kept by ", l$`Retained by`
+      ),
+      hovertemplate = "%{source.label} → %{target.label}<br>%{customdata}<extra></extra>"
+    )
+  ) %>%
+    plotly::layout(
+      annotations = headers,
+      margin = list(t = 60, l = 20, r = 20),
+      font = list(size = 12)
+    ) %>%
+    plotly::config(displaylogo = FALSE)
+}

@@ -69,3 +69,73 @@ test_that("pathways are maximal with the product of the lineages", {
   expect_equal(p$`Cumulative size`[p$Pathway == "A → B → C"], 60)
   expect_equal(p$Length[p$Pathway == "A → B → C"], 3L)
 })
+
+te_full_env <- function() {
+  env <- app_env("tallOverTime.R")
+  for (f in c("tallUtils.R", "tallOverview.R", "tallNetwork.R", "tallVisualization.R")) {
+    app_source(env, f)
+  }
+  env
+}
+
+planted_corpus <- function() {
+  set.seed(42)
+  topics <- list(
+    p1 = list(energy = c("energy", "solar", "power", "grid", "panel", "wind"),
+              health = c("patient", "doctor", "hospital", "nurse", "clinic", "ward")),
+    p2 = list(energy = c("energy", "solar", "power", "grid", "battery", "storage"),
+              tech = c("software", "cloud", "server", "data", "code", "network"))
+  )
+  docs <- list()
+  for (p in 1:2) {
+    for (d in 1:30) {
+      topic <- topics[[p]][[(d %% 2) + 1]]
+      if (p == 2 && d %% 2 == 1) topic <- topics$p2$tech
+      if (p == 1 && d %% 2 == 1) topic <- topics$p1$health
+      if (d %% 2 == 0) topic <- topics[[p]]$energy
+      lem <- sample(topic, 40, TRUE)
+      docs[[length(docs) + 1]] <- data.frame(
+        doc_id = sprintf("p%d_d%02d", p, d), year = c(2010, 2020)[p],
+        paragraph_id = 1L, sentence_id = 1L, lemma = lem, token = lem,
+        upos = "NOUN", docSelected = TRUE, POSSelected = TRUE
+      )
+    }
+  }
+  do.call(rbind, docs)
+}
+
+test_that("thematic evolution follows a planted theme across two periods", {
+  skip_if_not_installed("strucchange")
+  env <- te_full_env()
+  x <- planted_corpus()
+  ax <- env$overTimePeriods(x, "year")
+  res <- env$thematicEvolution(x, ax, n_terms = 60, min_freq = 2, n_label_terms = 2)
+
+  expect_equal(res$periods, c("2010", "2020"))
+  # the fuzzy sizes of a period add up to its documents
+  s <- tapply(res$themes$`Fuzzy size`, res$themes$Period, sum)
+  expect_equal(as.numeric(s), as.numeric(res$n_docs))
+  # the strongest lineage is energy -> energy
+  best <- res$lineages[which.max(res$lineages$`Lineage strength`), ]
+  expect_match(best$Source, "energy|solar|power|grid")
+  expect_match(best$Target, "energy|solar|power|grid")
+  expect_equal(res$n_retained, sum(res$candidates$Retained))
+  expect_true(res$theta_percentile >= 0 && res$theta_percentile <= 100)
+  expect_true(all(res$pathways$Length == 2L))
+  expect_true(res$single_transition)
+  # health leaves, technology arrives, energy goes on
+  expect_equal(res$themes$Pattern[grepl("doctor|clinic|patient|hospital|nurse|ward", res$themes$Theme)],
+               "Disappearance")
+  expect_equal(res$themes$Pattern[grepl("cloud|data|software|server|code|network", res$themes$Theme)],
+               "Emergence")
+  expect_equal(nrow(res$lineages), 1)
+  skip_if_not_installed("plotly")
+  expect_s3_class(env$teSankeyPlot(res), "plotly")
+})
+
+test_that("thematic evolution refuses a single period", {
+  env <- te_full_env()
+  x <- planted_corpus()
+  x$year <- 2010
+  expect_error(env$thematicEvolution(x, env$overTimePeriods(x, "year")), "at least two periods")
+})
