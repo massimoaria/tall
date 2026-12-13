@@ -108,6 +108,20 @@ keynessUI <- function() {
                     "Delta P" = "DeltaP"
                   ),
                   selected = "G2"
+                ),
+                selectInput(
+                  inputId = "keyness_correction",
+                  label = "Significance Correction:",
+                  choices = c(
+                    "TALL classic (p / n)" = "classic",
+                    "Bonferroni (p \u00d7 n)" = "bonferroni"
+                  ),
+                  selected = "classic"
+                ),
+                helpText(
+                  "Only which terms are kept, and their stars, change: G2 and the ranking do not. ",
+                  "'TALL classic' divides p by the number of terms, as earlier versions did; ",
+                  "Bonferroni multiplies it and keeps far fewer terms."
                 )
                 # ,
                 # checkboxGroupInput(
@@ -433,7 +447,12 @@ keynessServer <- function(input, output, session, values) {
             approach == "reference_corpus",
             "token",
             values$generalTerm
-          )
+          ),
+          correction = if (is.null(input$keyness_correction)) {
+            "classic"
+          } else {
+            input$keyness_correction
+          }
         )
 
         incProgress(0.7, detail = "Generating plots...")
@@ -760,10 +779,12 @@ tall_keyness_analysis <- function(
   N = 2000,
   min.char = 3,
   upos_list = c("NOUN", "VERB"),
-  term = "token"
+  term = "token",
+  correction = c("classic", "bonferroni")
 ) {
   # Match the approach argument
   approach <- match.arg(approach)
+  correction <- match.arg(correction)
 
   # ============================================================================
   # APPROACH 1: REFERENCE CORPUS (original implementation)
@@ -954,13 +975,16 @@ tall_keyness_analysis <- function(
       SignedDKL = ifelse(O11 > 0, O11 * log(O11 / ((O11 + O12) / 2)), 0) -
         ifelse(O12 > 0, O12 * log(O12 / ((O11 + O12) / 2)), 0)
     ) %>%
-    # Determine Bonferroni corrected significance
+    # Significance corrected for the number of terms tested. "classic" is
+    # the p / n of earlier versions (the inverse of a Bonferroni correction,
+    # so more permissive than the raw p); "bonferroni" is min(p * n, 1).
     dplyr::mutate(
+      p_adj = if (correction == "bonferroni") pmin(p * Rws, 1) else p / Rws,
       Sig_corrected = dplyr::case_when(
-        p / Rws > .05 ~ "n.s.",
-        p / Rws > .01 ~ "p < .05*",
-        p / Rws > .001 ~ "p < .01**",
-        p / Rws <= .001 ~ "p < .001***",
+        p_adj > .05 ~ "n.s.",
+        p_adj > .01 ~ "p < .05*",
+        p_adj > .001 ~ "p < .01**",
+        p_adj <= .001 ~ "p < .001***",
         T ~ "N.A."
       )
     ) %>%
@@ -993,7 +1017,8 @@ tall_keyness_analysis <- function(
         "op",
         "t.score",
         "z.score",
-        "Rws"
+        "Rws",
+        "p_adj"
       ))
     ) %>%
     # Relocate important columns to the front
@@ -1030,6 +1055,7 @@ tall_keyness_analysis <- function(
   return(list(
     results = assoc_tb3,
     approach = approach,
+    correction = correction,
     corpus1_size = if (approach == "two_corpus") n_tokens_corpus1 else NULL,
     corpus2_size = if (approach == "two_corpus") n_tokens_corpus2 else NULL,
     normalization_ratio = if (approach == "two_corpus") {

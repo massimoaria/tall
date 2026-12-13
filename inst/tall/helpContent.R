@@ -1057,7 +1057,12 @@ helpContent <- function() {
     <p>The <strong>Log-Likelihood test (G²)</strong> is the main keyness measure in TALL (<strong>Dunning, 1993</strong>). It tests whether the observed frequency difference between the target and reference corpus is statistically significant. The G² statistic follows a chi-squared distribution and is less sensitive to corpus size than the alternatives. Higher absolute values indicate stronger keyness: positive values mean overuse, negative values mean underuse.</p>
 
     <h4><em>Sig_corrected (Statistical Significance)</em></h4>
-    <p>The <strong>corrected significance level</strong> tells you whether the keyness difference is still statistically significant after <strong>correction for multiple testing</strong> (for example, Bonferroni or FDR correction). The correction keeps random variation from being read as distinctiveness. The usual significance thresholds are p < .001, p < .01, and p < .05.</p>
+    <p>The <strong>corrected significance level</strong> tells you whether the keyness difference is still statistically significant after <strong>correction for the number of terms tested</strong>. The thresholds are p < .001, p < .01, and p < .05, and terms that reach none of them are not shown. The <strong>Significance Correction</strong> option sets how p is corrected:</p>
+    <ul>
+      <li><strong>TALL classic (p / n)</strong>, the default and the behaviour of earlier versions: p is divided by the number of terms n. This is more permissive than the raw p, so many terms are kept.</li>
+      <li><strong>Bonferroni (p × n)</strong>: p is multiplied by n (capped at 1). This is conservative and keeps far fewer terms.</li>
+    </ul>
+    <p>The correction changes only which terms are kept and their stars: G2, the other measures and the ranking stay the same.</p>
 
     <h4><em>Obs_Freq (Observed Frequency)</em></h4>
     <p>The <strong>observed frequency</strong> is the actual count of the word in the target corpus. This raw count gives context for how common the term is in the texts you analyzed.</p>
