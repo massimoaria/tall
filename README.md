@@ -11,6 +11,7 @@
 status](https://www.r-pkg.org/badges/version/tall)](https://CRAN.R-project.org/package=tall)
 [![CRAN
 downloads](https://cranlogs.r-pkg.org/badges/grand-total/tall)](https://CRAN.R-project.org/package=tall)
+[![R-CMD-check](https://github.com/massimoaria/tall/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/massimoaria/tall/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
 TALL (Text Analysis for ALL) is an interactive R Shiny application
