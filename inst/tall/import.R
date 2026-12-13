@@ -627,7 +627,7 @@ importServer <- function(input, output, session, values, statsValues) {
         values$menu <- menu
         values$dfTag <- dfTag
         values$txt <- rebuild_documents(dfTag)
-        values$custom_lists <- custom_lists
+        values$custom_lists <- checkCustomLists(custom_lists)
         values$language <- language
         values$treebank <- treebank
         values$D <- D
