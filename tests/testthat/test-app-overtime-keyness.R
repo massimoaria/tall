@@ -1,6 +1,6 @@
 keyness_env <- function() {
   env <- app_env("keyness.R")
-  sys.source(testthat::test_path("..", "..", "inst", "tall", "tallOverTime.R"), envir = env)
+  app_source(env, "tallOverTime.R")
   env
 }
 

@@ -1,6 +1,6 @@
 sentiment_env <- function() {
   env <- app_env("tallSentiment.R")
-  sys.source(testthat::test_path("..", "..", "inst", "tall", "tallOverTime.R"), envir = env)
+  app_source(env, "tallOverTime.R")
   env$loadSentimentLanguage <- function(language) {
     lex <- data.frame(
       Word = c("good", "great", "nice", "clean", "bad", "awful", "dirty"),
