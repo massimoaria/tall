@@ -14,6 +14,10 @@
     trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
     fewer than 5 documents are flagged.
 
+* Keyness: a run with no significant term now says so (with the correction
+  and the size of each group) instead of failing with "No valid data to
+  plot after removing NAs".
+
 * TALL AI is available in the four Over Time views and in Aspect Sentiment.
 
 * Report: the exported Excel file starts with an Info sheet recording the
