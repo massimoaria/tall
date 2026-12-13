@@ -1,5 +1,31 @@
 # tall (development version)
 
+* Bug fix (TALL AI): Polarity was sent the topic-model prompt, and Emotion and
+  Reinert a generic one; each now has its own. Tables reach Gemini with plain
+  numbers and all their columns (SVO triplets used to lose object and
+  frequency).
+
+* Bug fix (Custom PoS List, Synonyms Merging): list terms written with a
+  different case, extra spaces or curly apostrophes now match the corpus; a
+  term listed twice no longer duplicates its tokens.
+
+* Bug fix (External Information): the file is checked before joining it
+  (missing or repeated `doc_id`, no matching document), columns already in the
+  corpus are replaced instead of becoming `.x`/`.y`, and the popup says how
+  many documents matched.
+
+* Bug fix (Split Text): a 3-character separator, accepted by the button, was
+  silently ignored.
+
+* Bug fix (Load .tall): files saved from Multi-Word Creation by earlier versions
+  carried the multiword table as custom list; it is now dropped on load.
+
+* Minor fixes: the Words Frequency export no longer writes `progaggplot.rdata`
+  into the working directory; the collocation legend shows its labels; the
+  Synonyms message names the modified column; the confusion matrix uses white
+  text on dark cells; two save steps and two report sheets have the right
+  names.
+
 # tall 1.1.0
 
 # tall 1.0.2
