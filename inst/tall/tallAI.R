@@ -1261,10 +1261,26 @@ merge_df_to_string <- function(df) {
   # Ensure the input is a data frame
   df <- as.data.frame(df)
 
-  # Convert each row into a "param: value" format
-  row_strings <- apply(df[, 1:2], 1, function(row) {
-    paste0(row[1], ": ", row[2])
+  # Format column by column: apply() would coerce the frame to a padded
+  # character matrix ("Documents:    444.00")
+  cols <- lapply(df, function(x) {
+    if (is.numeric(x)) {
+      format(round(x, 3), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+    } else {
+      as.character(x)
+    }
   })
+
+  if (length(cols) == 2) {
+    # Two columns: "param: value"
+    row_strings <- paste0(cols[[1]], ": ", cols[[2]])
+  } else {
+    # Wider tables: every column, named ("subject=it, verb=be, ...")
+    row_strings <- do.call(
+      paste,
+      c(Map(function(name, x) paste0(name, "=", x), names(df), cols), sep = ", ")
+    )
+  }
 
   # Concatenate all row strings using "; " as separator
   final_string <- paste(row_strings, collapse = "; ")
