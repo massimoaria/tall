@@ -383,6 +383,27 @@ applySynonymsReplacement <- function(dfTag, synonyms_df, term_type = "lemma") {
 
 ### MULTI-WORD CREATION ----
 
+# The corpus as it was before Multi-Word, for the analyses that read the text
+# as written (KWIC): rows a multiword merged (MULTIWORD heads and their
+# NGRAM_MERGED constituents) get back their original lemma, token and PoS.
+# Every other row is left as is, so later custom PoS lists and synonyms stay.
+withoutMultiwords <- function(dfTag) {
+  merged <- dfTag$upos %in% c("MULTIWORD", "NGRAM_MERGED")
+  if (!any(merged)) {
+    return(dfTag)
+  }
+  for (col in c("lemma", "token")) {
+    orig <- paste0(col, "_original_nomultiwords")
+    if (orig %in% names(dfTag)) {
+      dfTag[[col]][merged] <- dfTag[[orig]][merged]
+    }
+  }
+  if ("upos_original" %in% names(dfTag)) {
+    dfTag$upos[merged] <- dfTag$upos_original[merged]
+  }
+  dfTag
+}
+
 # rake function to create multi-words
 rakeReset <- function(x) {
   if ("upos_original" %in% names(x)) {

@@ -547,6 +547,14 @@ collocationUI <- function() {
 # ============================================================================
 
 collocationServer <- function(input, output, session, values, statsValues) {
+  # KWIC reads the text as written: on the rows a multiword merged, the
+  # original lemma/token and PoS come back, so "room" is found inside
+  # "hotel room" and its collocates are real neighbours, not its own compound.
+  kwicTag <- reactive({
+    req(values$dfTag)
+    withoutMultiwords(values$dfTag)
+  })
+
   # Reactive values to store results
   collocResults <- reactiveValues(
     plot_data = NULL,
@@ -569,7 +577,7 @@ collocationServer <- function(input, output, session, values, statsValues) {
 
     # Calculate plot data
     collocResults$plot_data <- calculatePlotDistribution(
-      dfTag = values$dfTag,
+      dfTag = kwicTag(),
       term_col = values$generalTerm,
       query = query,
       case_sensitive = case_sensitive
@@ -718,7 +726,7 @@ collocationServer <- function(input, output, session, values, statsValues) {
     doc_id <- input$collocPlotViewDoc
 
     # Get document data
-    doc_df <- values$dfTag %>%
+    doc_df <- kwicTag() %>%
       dplyr::filter(docSelected, doc_id == !!doc_id) %>%
       arrange(sentence_id, term_id)
 
@@ -801,7 +809,7 @@ collocationServer <- function(input, output, session, values, statsValues) {
 
     # Calculate collocates
     collocResults$collocate_data <- calculateCollocates(
-      dfTag = values$dfTag,
+      dfTag = kwicTag(),
       term_col = term_col,
       query = query,
       case_sensitive = case_sensitive,
@@ -942,7 +950,7 @@ collocationServer <- function(input, output, session, values, statsValues) {
     req(values$dfTag)
 
     term <- values$generalTerm
-    words <- values$dfTag %>%
+    words <- kwicTag() %>%
       dplyr::filter(docSelected) %>%
       LemmaSelection() %>%
       select(all_of(term)) %>%
@@ -968,7 +976,7 @@ collocationServer <- function(input, output, session, values, statsValues) {
       req(values$dfTag)
       values$wordInContest <- data.frame()
       term <- values$generalTerm
-      words <- values$dfTag %>%
+      words <- kwicTag() %>%
         dplyr::filter(docSelected) %>%
         LemmaSelection() %>%
         select(all_of(term)) %>%
@@ -1014,7 +1022,7 @@ collocationServer <- function(input, output, session, values, statsValues) {
     valueExpr = {
       if (input$wordsContSearch != "") {
         word_search <- req(tolower(trimws(input$wordsContSearch)))
-        dfFiltered <- values$dfTag %>% dplyr::filter(docSelected)
+        dfFiltered <- kwicTag() %>% dplyr::filter(docSelected)
         values$wordInContext <- get_context_window(
           dfFiltered,
           target_word = word_search,
