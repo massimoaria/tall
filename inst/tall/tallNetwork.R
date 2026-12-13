@@ -311,10 +311,10 @@ wordCA <- function(x, n = 50, term = "lemma", group = c("Documents")) {
       mass = res$rowmass
     )
 
-  ## Benzecrì correction
-  res$eigCorrected <- ((n / (n - 1))^2 * (res$sv - 1 / n)^2)
-  # res$eigCorrected[res$eigCorrected<=1/length(res$eigCorrected)] <- 0
-  res$eigCorrectedNorm <- res$eigCorrected / sum(res$eigCorrected) * 100
+  ## Explained inertia: eigenvalues are the squared singular values.
+  ## (Benzecri's correction is defined for MCA only, not for a simple CA.)
+  res$eig <- res$sv^2
+  res$inertiaPct <- res$eig / sum(res$eig) * 100
 
   ## result object
   results <- list(
@@ -511,7 +511,7 @@ ca2plotly <- function(
           "Dim ",
           dimY,
           " (",
-          round(results$ca$eigCorrectedNorm[dimY], 2),
+          round(results$ca$inertiaPct[dimY], 2),
           "%)"
         ),
         showgrid = TRUE,
@@ -524,7 +524,7 @@ ca2plotly <- function(
           "Dim ",
           dimX,
           " (",
-          round(results$ca$eigCorrectedNorm[dimX], 2),
+          round(results$ca$inertiaPct[dimX], 2),
           "%)"
         ),
         zeroline = TRUE,

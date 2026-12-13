@@ -701,7 +701,7 @@ wordsUI <- function() {
             )
           ),
           tabPanel(
-            title = "Singular Values", icon = icon("chart-line"),
+            title = "Explained Inertia", icon = icon("chart-line"),
             br(),
             shinycssloaders::withSpinner(
               DT::DTOutput("caSingularValueTable"),
@@ -2123,24 +2123,18 @@ wordsServer <- function(input, output, session, values, statsValues) {
         rename(Label = rowname)
 
       # dfCA
-      if (length(values$CA$ca$sv) < 10) {
-        values$dfCA <- data.frame(
-          dim = paste0("Dim ", 1:length(values$CA$ca$sv)),
-          sv = (values$CA$ca$sv / sum(values$CA$ca$sv) * 100),
-          svcorr = values$CA$ca$eigCorrectedNorm
-        )
-      } else {
-        values$dfCA <- data.frame(
-          dim = paste0("Dim ", 1:10),
-          sv = (values$CA$ca$sv / sum(values$CA$ca$sv) * 100)[1:10],
-          svcorr = values$CA$ca$eigCorrectedNorm[1:10]
-        )
-      }
-      values$dfCA <- values$dfCA %>%
+      nDimTab <- min(10, length(values$CA$ca$eig))
+      values$dfCA <- data.frame(
+        dim = paste0("Dim ", seq_len(nDimTab)),
+        eig = values$CA$ca$eig[seq_len(nDimTab)],
+        pct = values$CA$ca$inertiaPct[seq_len(nDimTab)],
+        cum = cumsum(values$CA$ca$inertiaPct)[seq_len(nDimTab)]
+      ) %>%
         rename(
           "Factorial Dimension" = dim,
-          "Singular Values" = sv,
-          "Corrected Explained Inertia" = svcorr
+          "Eigenvalue" = eig,
+          "Explained Inertia (%)" = pct,
+          "Cumulative Inertia (%)" = cum
         )
     }
   )
@@ -2220,13 +2214,13 @@ wordsServer <- function(input, output, session, values, statsValues) {
     DTformat(
       values$dfCA,
       size = "100%",
-      filename = "CAWordSingualValueTable",
+      filename = "CAWordExplainedInertiaTable",
       pagelength = TRUE,
-      left = 1, # right=2:3,
-      numeric = 2:3,
+      left = 1,
+      numeric = 2:4,
       dom = TRUE,
       filter = "top",
-      round = 2,
+      round = 4,
       col_to_remove = values$generalTerm
     )
   })
