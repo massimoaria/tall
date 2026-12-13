@@ -1474,14 +1474,18 @@ plotConfusionMatrix <- function(cm) {
     ) %>%
     ungroup()
 
+  # Label colour per cell: white on the dark end of the gradient, black on
+  # the light end (black on #7F0000 is about 1.9:1)
+  cm_df$label_color <- cmLabelColor(cm_df$Count, low = "#fff7ec", high = "#7F0000")
+
   # Create plot
   p <- ggplot(cm_df, aes(x = Actual, y = Predicted, fill = Count)) +
-    geom_tile(color = "white", size = 1) +
+    geom_tile(color = "white", linewidth = 1) +
     geom_text(
-      aes(label = sprintf("%d\n(%.1f%%)", Count, Percentage)),
-      color = "black",
+      aes(label = sprintf("%d\n(%.1f%%)", Count, Percentage), color = label_color),
       size = 4
     ) +
+    scale_color_identity() +
     scale_fill_gradient(
       low = "#fff7ec",
       high = "#7F0000",
@@ -1688,4 +1692,15 @@ exportClassificationResults <- function(rf_results, filename, label_var) {
 
   # Save workbook
   openxlsx::saveWorkbook(wb, filename, overwrite = TRUE)
+}
+
+# Black or white text for a cell of a low-high fill gradient, whichever has
+# the higher contrast with the fill (WCAG relative luminance, crossover 0.179)
+cmLabelColor <- function(values, low, high) {
+  rng <- range(values, na.rm = TRUE)
+  t <- if (diff(rng) > 0) (values - rng[1]) / diff(rng) else rep(0, length(values))
+  rgb <- grDevices::colorRamp(c(low, high), space = "Lab")(t) / 255
+  lin <- ifelse(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055)^2.4)
+  lum <- as.vector(lin %*% c(0.2126, 0.7152, 0.0722))
+  ifelse(lum < 0.179, "white", "black")
 }

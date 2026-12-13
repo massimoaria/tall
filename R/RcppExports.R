@@ -5,8 +5,8 @@ cpp_chisq <- function(T1, T2, Tsum) {
     .Call('_tall_cpp_chisq', PACKAGE = 'tall', T1, T2, Tsum)
 }
 
-cpp_split_tab <- function(tab, indices) {
-    .Call('_tall_cpp_split_tab', PACKAGE = 'tall', tab, indices)
+cpp_split_tab <- function(tab, indices, min_group = 1L) {
+    .Call('_tall_cpp_split_tab', PACKAGE = 'tall', tab, indices, min_group)
 }
 
 cpp_switch_docs <- function(tab1, tab2) {

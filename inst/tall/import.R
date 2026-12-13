@@ -627,7 +627,9 @@ importServer <- function(input, output, session, values, statsValues) {
         values$menu <- menu
         values$dfTag <- dfTag
         values$txt <- rebuild_documents(dfTag)
-        values$custom_lists <- custom_lists
+        values$custom_lists <- checkCustomLists(custom_lists)
+        ## absent in files written before it was saved: no list applied
+        values$synonyms_log <- readSynonymsLog(get0("tallapp_synonyms", inherits = FALSE))
         values$language <- language
         values$treebank <- treebank
         values$D <- D

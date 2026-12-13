@@ -1,3 +1,212 @@
+# tall (development version)
+
+* New: **Analysis > Over Time**, three analyses along the Time variable of
+  Feature Roles.
+  - The periods are those of the date aggregation, or the values of a numeric
+    variable; beyond 30 values (or when a number of periods is set) the values
+    are cut into contiguous periods holding similar numbers of documents.
+  - **Vocabulary over Time**: the Overview statistics computed on each
+    period.
+  - **Sentiment over Time**: mean or median polarity, polarity classes and
+    the mix of the NRC emotions per period.
+  - **Keyness over Time**: each period against the previous one or the rest
+    of the corpus (two-corpus keyness, Bonferroni by default), with keyword
+    trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
+    fewer than 5 documents are flagged.
+
+* Keyness: a run with no significant term now says so (with the correction
+  and the size of each group) instead of failing with "No valid data to
+  plot after removing NAs".
+
+* TALL AI is available in the four Over Time views and in Aspect Sentiment.
+
+* Report: the exported Excel file starts with an Info sheet recording the
+  TALL version, the date, the corpus size, the language model and the
+  analysis term.
+
+* Document reader: clicking a document id in any table opens its full text
+  (the original sentences, by paragraph); from Words in Context and the
+  Aspect Sentiment detail the searched word is highlighted.
+
+* Thematic Map: the tooltip of a theme lists all its words; a new Documents
+  tab assigns each document to the themes with a fuzzy membership (the
+  best theme when it reaches 50%, with the second and third).
+
+* Custom PoS List and Synonyms Merging: a new checkbox matches the list on
+  both the lemma and the token column. The synonym lists applied are saved in
+  the .tall file and listed on the Synonyms page when the corpus is reloaded
+  (the same table the TALL desktop app writes).
+
+* New: **Documents > Sentiment Analysis > Aspect Sentiment**. An aspect is a
+  noun (or the multi-word containing it); its opinions are the lexicon words
+  the dependency tree links to it in the sentence (modifier, predicate, verb
+  object or subject, conjunctions), with negation ("not clean"). For each
+  aspect: mentions, positive and negative opinions, net score and top words,
+  with a detail view of its opinion words and sentences.
+
+* New: **Over Time > Thematic Evolution** (Aria et al., 2026b): a thematic
+  map per period, a fuzzy affiliation of the documents to its themes, and the
+  lineages between the themes of consecutive periods (weighted inclusion,
+  mutual importance, dual threshold), with a Sankey diagram, the evolution
+  pattern of each theme (emergence, continuation, merging, splitting,
+  disappearance) and the pathways across periods.
+
+* New (Word Network, Thematic Map): **network statistics**. Tiles above the
+  results give nodes, links, density, diameter, mean distance, transitivity,
+  communities and modularity of the network shown; the Words table adds each
+  word's degree, betweenness, closeness and PageRank. They are computed without
+  link weights, like the community detection.
+
+* Feature Roles: a year or a date imported as text (every Excel column is
+  imported as text) can now be assigned to the Time role.
+
+* Correspondence Analysis: **the axis percentages and the inertia table now
+  show the classic explained inertia** (eigenvalue = squared singular value,
+  over the total inertia). Earlier versions applied Benzécri's correction, an
+  MCA formula, using the singular values and the number of words, so the
+  percentages did not measure the dimensions. The "Singular Values" tab is now
+  "Explained Inertia", with eigenvalues and cumulative inertia. Coordinates,
+  contributions and clusters do not change.
+
+* Bug fix (Overview): Yule's K subtracted the number of types instead of the
+  number of tokens, which overstated it; the value shown changes.
+
+* Bug fix (KWIC): after Multi-Word, KWIC missed every occurrence of a word
+  inside a compound, and the collocates of "room" listed its own compound
+  ("hotel room"). KWIC now reads the text as written; the merges stay for the
+  other analyses.
+
+* Bug fix (KWIC distribution): hit positions counted punctuation while the
+  document length did not, which skewed the dispersion and pushed late hits off
+  the strip plot.
+
+* Bug fix (SVO): in the Sankey, a word that is both subject and object (e.g.
+  "it") had its object links drawn back to the subject node.
+
+* Bug fix (Word Embeddings): the Embedding Method option was ignored and every
+  model was trained with CBOW; Skip-Gram now works.
+
+* Bug fix (Correspondence Analysis): when plotting dimensions other than 1 and
+  2, the axis titles showed the inertia of dimensions 1 and 2.
+
+* Bug fix (Thematic Map): a cluster whose top words had the same frequency was
+  drawn twice and shifted the ranks of the other clusters.
+
+* Bug fix (Overview report): the Morphological Features sheet ignored the
+  document filter.
+
+* Keyness: **significance is now Bonferroni-corrected by default, so far
+  fewer terms are kept.** Earlier versions divided p by the number of terms
+  instead of multiplying it, which is more permissive than the raw p (most of
+  the terms marked as significant had a raw p above .05). The new option
+  "Significance Correction" offers "Bonferroni" (the default) and "TALL
+  classic", the old behaviour, to reproduce earlier results. G2, the other
+  measures and the ranking do not change.
+
+* Bug fix (Keyness): PMI was computed as log2(p(x,y) / p(x) * p(y)); it is now
+  log2(p(x,y) / (p(x) p(y))).
+
+* Bug fix (Keyness, reference corpus): a typo kept the restriction to NOUN,
+  VERB, ADJ and ADV from ever applying; it now does, so results with a
+  reference corpus change.
+
+* Bug fix (Keyness): the analysis ignored the document filter and always ran
+  on the whole corpus; it now uses only the selected documents, like the other
+  analyses. If the filter leaves one of the two groups empty, a message says so.
+
+* Bug fix (Keyness bar plot): with fewer than 2N significant terms the same
+  terms were drawn twice; value labels are now centred in the bars for every
+  measure.
+
+* Bug fix (TALL AI): Polarity was sent the topic-model prompt, and Emotion and
+  Reinert a generic one; each now has its own. Tables reach Gemini with plain
+  numbers and all their columns (SVO triplets used to lose object and
+  frequency).
+
+* Bug fix (Custom PoS List, Synonyms Merging): list terms written with a
+  different case, extra spaces or curly apostrophes now match the corpus; a
+  term listed twice no longer duplicates its tokens.
+
+* Bug fix (External Information): the file is checked before joining it
+  (missing or repeated `doc_id`, no matching document), columns already in the
+  corpus are replaced instead of becoming `.x`/`.y`, and the popup says how
+  many documents matched.
+
+* Bug fix (Split Text): a 3-character separator, accepted by the button, was
+  silently ignored.
+
+* Bug fix (Load .tall): files saved from Multi-Word Creation by earlier versions
+  carried the multiword table as custom list; it is now dropped on load.
+
+* Minor fixes: the Words Frequency export no longer writes `progaggplot.rdata`
+  into the working directory; the collocation legend shows its labels; the
+  Synonyms message names the modified column; the confusion matrix uses white
+  text on dark cells; two save steps and two report sheets have the right
+  names.
+
+# tall 1.1.0
+
+# tall 1.0.2
+
+* Bug fix (Topic Model > K selection): **a K choice with LDA or CTM failed
+  whenever the terms were selected by TF-IDF.** The document-term matrix was
+  weighted with `tm::weightTfIdf`, which `topicmodels::LDA()`/`CTM()` refuse
+  ("needs to have a term frequency weighting"). TF-IDF now only selects the
+  terms and the models are tuned on counts, as `tmEstimate()` already fits
+  them — so K is also chosen on the same matrix the model is estimated on.
+
+* Bug fix (Topic Model > Model Estimation, report): the beta table in the
+  `ModelEstim` sheet was the word x topic table in alphabetical order, so with
+  words shared by several topics no topic's distribution was in order. The sheet
+  now has a word/beta column pair per topic, each sorted by decreasing
+  probability (`betaByTopic()`). The on-screen table is unchanged.
+
+* Bug fix (Topic Model > K selection, STM with covariates): every K choice with
+  a covariate failed at once. `document_term_frequencies()` turns its input into
+  a data.table by reference, after which `filtered[, cols, drop = FALSE]`
+  returned the column NAMES instead of the columns. The covariate columns are
+  now taken with `dplyr::select()`, and K-choice errors stay on screen.
+
+* STM K selection is tuned with the prevalence covariates the model is then
+  estimated with (#59). It used to tune without them, so the recommended K came
+  from a different model specification. The covariate selector moves to the K
+  selection page and is shared with Model Estimation.
+
+* Bug fix (SVO Triplets): the extraction ran on the PoS-filtered
+  tokens, which removes tokens from inside sentences and orphans their children
+  in the dependency tree (most subjects are pronouns, which the default
+  selection drops). It now runs on the whole tree of the selected documents.
+
+* Bug fix (Import > TXT/ZIP): **UTF-8 text could be decoded as Latin-1**
+  (e.g. `£` shown as `Â£`). The encodings guessed by `readtext` were assigned
+  to the files in zip order while the texts came back sorted by name, so files
+  got another file's encoding. The encoding is now detected on each file, and
+  valid UTF-8 is read as UTF-8.
+
+* Bug fix (Pre-processing > Multi-Word by a List, Custom PoS lists): a `.csv`
+  list closed the app. Lists are now read by extension (`.csv`, `.xls`,
+  `.xlsx`), and a file that cannot be read shows an error instead.
+
+* Bug fix (Overview > Morphological Features): tokens with no morphological
+  features (`feats` NA) made `parseMorphFeatures()` fail, and with it the
+  Overview report.
+
+* Bug fix (TALL AI): a Gemini response with no candidate, or split into several
+  parts (thought parts included), made "Add to Report" close the app.
+  `gemini_ai()` now always returns one string. The unused synchronous path
+  (`geminiGenerate()`, `geminiPromptImage()`) is removed.
+
+* Bug fix (Add to Report): plot capture has an overall time limit (60 s,
+  option `tallShot.timeout`); a failed capture adds a placeholder and a
+  notification instead of closing the app or leaving "Please wait" on screen.
+
+* Bug fix (Synonyms): the popup showed a literal `\n` before "PoS tags".
+
+* Removed `tmTuning()`, `evaluate_tm_parallel()` and `evaluate_single_k()`:
+  internal, without callers, and not runnable.
+
+* Website moved to <https://massimoaria.github.io/tall/>; citation updated.
+
 # tall 1.0.1
 
 * Bug fix (Settings > Tall AI): **a valid Gemini API key was reported as

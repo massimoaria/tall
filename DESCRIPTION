@@ -1,6 +1,6 @@
 Package: tall
 Title: Text Analysis for All
-Version: 1.0.1
+Version: 1.1.0.9000
 Authors@R: c(
     person(given = "Massimo", 
            family = "Aria",
@@ -90,6 +90,7 @@ Imports:
     word2vec
 Suggests:
     testthat (>= 3.0.0),
+    tibble,
     tm
 Config/testthat/edition: 3
 LazyData: true

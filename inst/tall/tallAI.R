@@ -625,16 +625,41 @@ tallAiPrompts <- function(values, activeTab) {
     },
     "d_polDet" = {
       prompt <- paste0(
-        "You have to provide an interpretation of Topic Modeling analysis results from the TALL software package in R. ",
-        "Your expertise covers Latent Dirichlet Allocation (LDA), probabilistic topic modeling, beta and theta probability distributions, document-topic associations, and semantic structure discovery.  ",
-        "You help users understand:   ",
-        " - LDA model interpretation and topic coherence assessment ",
-        " - Beta probabilities (word-topic distributions) and topic characterization ",
-        " - Theta probabilities (document-topic distributions) and document classification ",
-        " - Topic quality evaluation and model diagnostics ",
-        " - Semantic structure discovery and thematic organization ",
-        " - Model parameter optimization and validation. ",
-        " Always provide interpretations that are statistically sound, linguistically meaningful, and methodologically rigorous for probabilistic text analysis."
+        "You have to provide an interpretation of Sentiment Polarity analysis results from the TALL software package in R. ",
+        "Your expertise covers lexicon-based sentiment measurement, polarity distribution analysis, and the interpretation of affective language in corpora. ",
+        "You help users understand: ",
+        " - The overall polarity balance of the corpus and what it reveals about its stance ",
+        " - The shape of the polarity distribution: symmetry, skew, bimodality, and what each suggests ",
+        " - Which words drive the positive and the negative side, and whether they are used literally ",
+        " - Variation across documents and groups, and which documents sit at the extremes ",
+        " - The limits of a lexicon-based score: negation, irony, domain specificity and out-of-lexicon vocabulary. ",
+        "Always provide interpretations that are linguistically grounded, statistically careful, and actionable for text analysis research."
+      )
+    },
+    "d_emo" = {
+      prompt <- paste0(
+        "You have to provide an interpretation of Emotion analysis results from the TALL software package in R, based on the NRC emotion lexicon. ",
+        "Your expertise covers categorical emotion models, affective lexicon measurement, and the interpretation of emotional profiles in text. ",
+        "You help users understand: ",
+        " - The relative weight of the eight emotions and what the dominant ones say about the corpus ",
+        " - Which words carry each emotion, and whether the association holds in this domain ",
+        " - Emotion co-occurrence: which emotions travel together across documents ",
+        " - Differences between documents or groups, and what drives them ",
+        " - The limits of a lexicon-based approach: a word carries an emotion out of context, and one term may count for several. ",
+        "Always provide interpretations that are linguistically grounded, methodologically careful, and actionable for text analysis research."
+      )
+    },
+    "w_reinclustering" = {
+      prompt <- paste0(
+        "You have to provide an interpretation of a Reinert (Descending Hierarchical Classification) analysis from the TALL software package in R. ",
+        "Your expertise covers lexical world analysis, chi-square based clustering of text segments, and the interpretation of dendrograms of classes. ",
+        "You help users understand: ",
+        " - What each class represents, read from its characteristic terms and their chi-square values ",
+        " - The distinction between terms that characterise a class and terms that are merely frequent in it ",
+        " - What the terms with a negative sign mean: the vocabulary the class avoids ",
+        " - The tree structure: which classes split late and are therefore close, which split first and are the main opposition ",
+        " - The size of each class and what a very small class implies about its stability. ",
+        "Always provide interpretations that are statistically sound, linguistically meaningful, and actionable for content analysis research."
       )
     },
     "d_syntactic" = {
@@ -664,9 +689,86 @@ tallAiPrompts <- function(values, activeTab) {
         "Always provide interpretations that are linguistically informed and actionable for content analysis and discourse research."
       )
     },
+    "ot_vocabulary" = {
+      prompt <- paste0(
+        "You have to provide an interpretation of a Vocabulary over Time analysis from the TALL software package in R, which measures the corpus period by period: ",
+        "size (documents, sentences, tokens, types, lemmas), average lengths, and lexical richness and structure (TTR, hapax share, Guiraud index, lexical density, nominal ratio, Gini index, Yule's K). ",
+        "Each period is measured on its own documents, not cumulatively. ",
+        "Your expertise covers diachronic corpus linguistics, lexical richness measures, and the comparison of text samples of different size. ",
+        "You help users understand: ",
+        " - How the corpus changes across periods, and which periods break the trend ",
+        " - The difference between a corpus that grew and a corpus that changed: size measures describe how much text a period has, not how it is written ",
+        " - Why TTR, hapax share and the Guiraud index fall as a text grows, so a period with more tokens can look less varied without being so, and why Yule's K is the more robust reading of richness ",
+        " - What changes in lexical density and nominal ratio suggest about register: a more informational, nominal style or a more narrative, verbal one ",
+        " - How many documents each period rests on, and why a thin period should not carry a conclusion. ",
+        "Always provide interpretations that are statistically careful, linguistically grounded, and actionable for diachronic corpus research."
+      )
+    },
+    "ot_sentiment" = {
+      prompt <- paste0(
+        "You have to provide an interpretation of a Sentiment over Time analysis from the TALL software package in R. ",
+        "Each document is scored with the same lexicon-based polarity as Polarity Detection, squashed into the range -1 to 1, then grouped by period: ",
+        "the mean or median polarity, the share of documents in five polarity classes, and the eight NRC emotions as shares or counts. ",
+        "Your expertise covers lexicon-based sentiment measurement, emotion lexicons, and the analysis of affective change over time. ",
+        "You help users understand: ",
+        " - How the polarity of the corpus moves across periods, and whether a change is in the average document or in the balance of classes ",
+        " - That a period mean is the average document, not the summed polarity of the period, so one long document cannot outweigh many short ones ",
+        " - That a document with no polar term scores exactly zero and counts as Neutral, so a growing Neutral class may mean less evaluative vocabulary, or vocabulary the lexicon does not cover ",
+        " - Which emotions rise or fall over time, and whether a shift in shares is a real change or an effect of few documents ",
+        " - The limits of a lexicon over time: words change meaning and register across periods, and negation and irony are not captured. ",
+        "Always provide interpretations that are linguistically grounded, methodologically careful, and actionable for text analysis research."
+      )
+    },
+    "ot_keyness" = {
+      prompt <- paste0(
+        "You have to provide an interpretation of a Keyness over Time analysis from the TALL software package in R. ",
+        "Each period is compared with a reference using log-likelihood keyness (G2): either the period before it, which shows what entered the discourse, ",
+        "or the rest of the corpus, which shows what characterises the period. The trajectory follows the selected keywords as frequency per 1000 tokens. ",
+        "Your expertise covers keyword analysis, diachronic corpus linguistics, and the study of lexical and conceptual change. ",
+        "You help users understand: ",
+        " - Which terms mark each period, and what they reveal about how the topics, the concerns and the vocabulary of the corpus shift ",
+        " - The meaning of the comparison mode: against the previous period a keyword is what is new, against the rest of the corpus it is what is distinctive, and the first period has no previous one to compare with ",
+        " - Why the G2 values of different periods are not one series under the previous-period mode, each being measured against a different baseline, and why the trajectory uses relative frequency instead ",
+        " - Terms that rise, peak and fade, terms that persist, and groups of keywords that belong to the same semantic field ",
+        " - How period size affects significance: a small period produces fewer and weaker keywords, which is not the same as less change. ",
+        "Always provide interpretations that are statistically sound, linguistically meaningful, and actionable for diachronic corpus research."
+      )
+    },
+    "ot_evolution" = {
+      prompt <- paste0(
+        "You have to provide an interpretation of a Thematic Evolution analysis from the TALL software package in R. ",
+        "For each time slice, themes are found by Louvain clustering of a co-occurrence network (association strength) and placed on a strategic diagram by centrality and density. ",
+        "Themes in consecutive slices are linked by a lineage strength that balances weighted inclusion (coverage) against mutual importance of the shared terms (PageRank within each theme), ",
+        "and each theme is classified as Continuation, Splitting, Merging, Emergence or Disappearance. ",
+        "Your expertise covers science and text mapping, co-word analysis, strategic diagrams, and longitudinal thematic analysis. ",
+        "You help users understand: ",
+        " - The main pathways: which themes persist across the whole period, which split into several and which merge into one ",
+        " - What emerging themes and disappearing ones say about how the discourse moves, read from their label terms ",
+        " - The strength of each lineage, and why a weak link is a resemblance rather than a continuity ",
+        " - How the size of each theme changes from one slice to the next ",
+        " - How the choices behind the result shape it: the number of slices, the coverage-versus-importance balance, the minimum lineage strength, the successors kept per theme, and the size of each slice. ",
+        "Always provide interpretations that are methodologically sound, conceptually clear, and actionable for research on thematic change."
+      )
+    },
+    "d_aspect" = {
+      prompt <- paste0(
+        "You have to provide an interpretation of an Aspect-Based Sentiment analysis from the TALL software package in R. ",
+        "Aspects are the nouns (and multi-word expressions) of the corpus; each is linked through the dependency parse to the opinion words of a sentiment lexicon that modify or describe it ",
+        "(an adjective modifying the noun, a predicate adjective with the noun as subject, a verb with the noun as its object), and a negation flips the polarity. ",
+        "For each aspect the table reports its mentions, the documents it occurs in, the positive and negative opinions, a net score from -1 to 1 and its most frequent positive and negative opinion words. ",
+        "Your expertise covers aspect-based sentiment analysis, dependency syntax, and opinion mining. ",
+        "You help users understand: ",
+        " - Which aspects the corpus talks about most and which receive the most evaluation, which is not the same thing ",
+        " - Which aspects are praised, which are criticised, and which are contested, with both sides well represented ",
+        " - What the opinion words say about why an aspect is judged as it is ",
+        " - Why a score resting on few opinions is fragile, and how mentions without any linked opinion are neutral rather than absent ",
+        " - The limits of the method: lexicon coverage, parse errors, irony, and opinions expressed without a syntactic link to the noun. ",
+        "Always provide interpretations that are linguistically grounded, methodologically careful, and actionable for text analysis research."
+      )
+    },
     {
       prompt <- paste0(
-        "Provide an interpretation of this plot creted with 'TALL R Package'"
+        "Provide an interpretation of this plot created with 'TALL R Package'"
       )
     }
   )
@@ -711,7 +813,12 @@ gemini2clip <- function(values, activeTab) {
     },
     "d_svo" = {
       values$d_svo_Gemini
-    }
+    },
+    "ot_vocabulary" = values$otVocabGemini,
+    "ot_sentiment" = values$otSentGemini,
+    "ot_keyness" = values$otKeyGemini,
+    "ot_evolution" = values$otEvoGemini,
+    "d_aspect" = values$aspectGemini
   )
 }
 
@@ -814,6 +921,37 @@ geminiParameterPrompt <- function(values, activeTab, input) {
     "d_svo" = {
       req(values$svoResults)
       txt <- paste0(txt, "Subject-Verb-Object triplets were extracted using dependency parsing.")
+    },
+    "ot_vocabulary" = {
+      req(values$otVocab)
+      txt <- paste0(txt, "Each period was measured on its own documents, with the same statistics as the corpus Overview.")
+    },
+    "ot_sentiment" = {
+      req(values$otSent)
+      txt <- paste0(
+        txt, "Polarity is summarised per period as: ", input$otSentStat,
+        ". Emotions are reported as: ", input$otSentEmotionValue, "."
+      )
+    },
+    "ot_keyness" = {
+      req(values$otKey)
+      txt <- paste0(
+        txt, "Each period was compared against: ",
+        if (identical(values$otKey$mode, "previous")) "the previous period" else "the rest of the corpus",
+        ". The ", values$otKey$top_n, " terms with the highest keyness were kept for each period."
+      )
+    },
+    "ot_evolution" = {
+      req(values$otEvo)
+      txt <- paste0(
+        txt, "Themes in consecutive time slices were linked with a coverage versus importance balance (alpha) of ",
+        values$otEvo$alpha, ", a minimum lineage strength (theta) of ", values$otEvo$theta,
+        ", and at most ", input$otEvoTopK, " successors per theme."
+      )
+    },
+    "d_aspect" = {
+      req(values$aspectSent)
+      txt <- paste0(txt, "Opinion words come from the ", input$aspectLexiconModel, " lexicon.")
     },
     {
       ""
@@ -949,6 +1087,11 @@ geminiPrepare <- function(
     "d_emo" = "d_emo_Gemini",
     "d_syntactic" = "d_syntactic_Gemini",
     "d_svo" = "d_svo_Gemini",
+    "ot_vocabulary" = "otVocabGemini",
+    "ot_sentiment" = "otSentGemini",
+    "ot_keyness" = "otKeyGemini",
+    "ot_evolution" = "otEvoGemini",
+    "d_aspect" = "aspectGemini",
     NULL
   )
 
@@ -1105,6 +1248,17 @@ geminiPrepare <- function(
         obj = NULL, type = "text",
         prompt = prompt, key = values$geminiAPI, desc = desc, values = values
       )
+    },
+    "ot_vocabulary" = ,
+    "ot_sentiment" = ,
+    "ot_keyness" = ,
+    "ot_evolution" = ,
+    "d_aspect" = {
+      geminiPrepareImage(
+        obj = NULL, type = "text",
+        prompt = paste0(prompt, tallAiViewData(values, activeTab)),
+        key = values$geminiAPI, desc = desc, values = values
+      )
     }
   )
 
@@ -1164,6 +1318,26 @@ geminiWaitingMessage <- function(values, activeTab) {
     "d_svo" = {
       req(values$svoResults)
       values$d_svo_Gemini <- messageTxt
+    },
+    "ot_vocabulary" = {
+      req(values$otVocab)
+      values$otVocabGemini <- messageTxt
+    },
+    "ot_sentiment" = {
+      req(values$otSent)
+      values$otSentGemini <- messageTxt
+    },
+    "ot_keyness" = {
+      req(values$otKey)
+      values$otKeyGemini <- messageTxt
+    },
+    "ot_evolution" = {
+      req(values$otEvo)
+      values$otEvoGemini <- messageTxt
+    },
+    "d_aspect" = {
+      req(values$aspectSent)
+      values$aspectGemini <- messageTxt
     }
   )
   return(values)
@@ -1218,6 +1392,21 @@ geminiSave <- geminiSave <- function(values, activeTab) {
     "d_svo" = {
       req(values$svoResults)
       gemini <- values$d_svo_Gemini
+    },
+    "ot_vocabulary" = {
+      gemini <- values$otVocabGemini
+    },
+    "ot_sentiment" = {
+      gemini <- values$otSentGemini
+    },
+    "ot_keyness" = {
+      gemini <- values$otKeyGemini
+    },
+    "ot_evolution" = {
+      gemini <- values$otEvoGemini
+    },
+    "d_aspect" = {
+      gemini <- values$aspectGemini
     }
   )
   if (is.null(gemini)) {
@@ -1225,6 +1414,66 @@ geminiSave <- geminiSave <- function(values, activeTab) {
   }
 
   return(gemini)
+}
+
+## The results of the Over Time and Aspect Sentiment views, written into the
+## TALL AI prompt (these views send their tables, not a picture).
+tallAiViewData <- function(values, activeTab) {
+  tbl <- function(label, df, n = 60) {
+    if (is.null(df) || nrow(df) == 0) {
+      return("")
+    }
+    df <- as.data.frame(df)
+    more <- if (nrow(df) > n) paste0(" (first ", n, " of ", nrow(df), " rows)") else ""
+    paste0(" ", label, more, ": ", merge_df_to_string(utils::head(df, n)), ".")
+  }
+  keep <- function(df, cols) df[, intersect(cols, names(df)), drop = FALSE]
+  switch(
+    activeTab,
+    "ot_vocabulary" = {
+      r <- values$otVocab
+      paste0(" Periods: ", overTimeAxisSummary(r$axis), ".", tbl("Measures per period", r$table))
+    },
+    "ot_sentiment" = {
+      r <- values$otSent
+      paste0(
+        " Periods: ", overTimeAxisSummary(r$axis), ".",
+        tbl("Polarity per period (class shares in %)", r$periods),
+        tbl("Emotions per period (Count and Share %)", r$emotions, 120),
+        if (!is.null(r$emotion_note)) paste0(" Note: ", r$emotion_note) else ""
+      )
+    },
+    "ot_keyness" = {
+      r <- values$otKey
+      top <- r$keyness
+      if (nrow(top) > 0) {
+        top <- top %>%
+          dplyr::group_by(Period) %>%
+          dplyr::slice_max(G2, n = 10, with_ties = FALSE) %>%
+          dplyr::ungroup()
+      }
+      paste0(
+        " Periods: ", overTimeAxisSummary(r$axis), ".",
+        tbl("Periods compared (documents and keywords found)", r$shape),
+        tbl("Top keywords of each period", keep(top, c("Period", "Compared with", "token", "G2", "type")), 150),
+        if (length(r$thin)) paste0(" Periods with fewer than ", overTimeThinDocs, " documents: ", paste(r$thin, collapse = ", "), ".") else ""
+      )
+    },
+    "ot_evolution" = {
+      r <- values$otEvo
+      paste0(
+        " Periods: ", paste(r$periods, collapse = ", "), ".",
+        tbl("Themes", keep(r$themes, c("Period", "Theme", "Fuzzy size", "Terms", "Pattern")), 80),
+        tbl("Lineages kept", keep(r$lineages, c("From period", "To period", "Source", "Target", "Lineage strength", "Pattern")), 80),
+        tbl("Pathways", r$pathways, 20)
+      )
+    },
+    "d_aspect" = {
+      r <- values$aspectSent
+      tbl("Aspects", r$aspects, 40)
+    },
+    ""
+  )
 }
 
 merge_df_to_string <- function(df) {
@@ -1236,10 +1485,26 @@ merge_df_to_string <- function(df) {
   # Ensure the input is a data frame
   df <- as.data.frame(df)
 
-  # Convert each row into a "param: value" format
-  row_strings <- apply(df[, 1:2], 1, function(row) {
-    paste0(row[1], ": ", row[2])
+  # Format column by column: apply() would coerce the frame to a padded
+  # character matrix ("Documents:    444.00")
+  cols <- lapply(df, function(x) {
+    if (is.numeric(x)) {
+      format(round(x, 3), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+    } else {
+      as.character(x)
+    }
   })
+
+  if (length(cols) == 2) {
+    # Two columns: "param: value"
+    row_strings <- paste0(cols[[1]], ": ", cols[[2]])
+  } else {
+    # Wider tables: every column, named ("subject=it, verb=be, ...")
+    row_strings <- do.call(
+      paste,
+      c(Map(function(name, x) paste0(name, "=", x), names(df), cols), sep = ", ")
+    )
+  }
 
   # Concatenate all row strings using "; " as separator
   final_string <- paste(row_strings, collapse = "; ")

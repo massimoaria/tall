@@ -24,14 +24,15 @@ BEGIN_RCPP
 END_RCPP
 }
 // cpp_split_tab
-List cpp_split_tab(const IntegerMatrix& tab, const IntegerVector& indices);
-RcppExport SEXP _tall_cpp_split_tab(SEXP tabSEXP, SEXP indicesSEXP) {
+List cpp_split_tab(const IntegerMatrix& tab, const IntegerVector& indices, int min_group);
+RcppExport SEXP _tall_cpp_split_tab(SEXP tabSEXP, SEXP indicesSEXP, SEXP min_groupSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< const IntegerMatrix& >::type tab(tabSEXP);
     Rcpp::traits::input_parameter< const IntegerVector& >::type indices(indicesSEXP);
-    rcpp_result_gen = Rcpp::wrap(cpp_split_tab(tab, indices));
+    Rcpp::traits::input_parameter< int >::type min_group(min_groupSEXP);
+    rcpp_result_gen = Rcpp::wrap(cpp_split_tab(tab, indices, min_group));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -181,7 +182,7 @@ END_RCPP
 
 static const R_CallMethodDef CallEntries[] = {
     {"_tall_cpp_chisq", (DL_FUNC) &_tall_cpp_chisq, 3},
-    {"_tall_cpp_split_tab", (DL_FUNC) &_tall_cpp_split_tab, 2},
+    {"_tall_cpp_split_tab", (DL_FUNC) &_tall_cpp_split_tab, 3},
     {"_tall_cpp_switch_docs", (DL_FUNC) &_tall_cpp_switch_docs, 2},
     {"_tall_extract_np_cpp", (DL_FUNC) &_tall_extract_np_cpp, 8},
     {"_tall_extract_svo_cpp", (DL_FUNC) &_tall_extract_svo_cpp, 6},

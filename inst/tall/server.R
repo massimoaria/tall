@@ -11,6 +11,7 @@ files <- c(
   "tallTopicModel.R",
   "tallEmbeddings.R",
   "tallSentiment.R",
+  "tallOverTime.R",
   "tallReport.R",
   "tallVisualization.R",
   "tallLanguages.R",
@@ -25,6 +26,8 @@ files <- c(
   "overview.R",
   "featureroles.R",
   "keyness.R",
+  "overtime.R",
+  "aspect.R",
   "collocation.R",
   "words.R",
   "documents.R",
@@ -50,6 +53,36 @@ server <- function(input, output, session) {
 
   ## Load analysis packages after UI has rendered
   libraries_analysis()
+
+  ## Document reader: a document id clicked in any table (or an element with
+  ## data-doc-id) opens the document's full text, as written (multiword merges
+  ## undone). A table may register the words to highlight in
+  ## values$docReaderQueries[[output id]]: list(query, term, case_sensitive).
+  observeEvent(input$openDocument, {
+    req(values$dfTag)
+    ev <- input$openDocument
+    doc <- as.character(ev$doc_id)
+    if (!doc %in% values$dfTag$doc_id) {
+      return()
+    }
+    q <- if (!is.null(ev$query) && nzchar(ev$query)) {
+      list(query = ev$query, term = if (nzchar(ev$term)) ev$term else "token")
+    } else if (!is.null(ev$table) && nzchar(ev$table)) {
+      values$docReaderQueries[[ev$table]]
+    }
+    corpus <- withoutMultiwords(values$dfTag)
+    if ("docSelected" %in% names(corpus)) corpus <- corpus[corpus$docSelected, , drop = FALSE]
+    reader <- documentReader(
+      corpus, doc,
+      query = q$query,
+      term = if (is.null(q$term)) "token" else q$term,
+      case_sensitive = isTRUE(q$case_sensitive)
+    )
+    if (is.null(reader)) {
+      return()
+    }
+    showModal(documentReaderModal(doc, reader, q$query))
+  })
 
   ## Setup async execution for AI calls
   future::plan(future::multisession, workers = 2)
@@ -243,6 +276,12 @@ server <- function(input, output, session) {
 
   ### KEYNESS ----
   keynessServer(input, output, session, values)
+
+  ### OVER TIME ----
+  overTimeServer(input, output, session, values)
+
+  ### ASPECT SENTIMENT ----
+  aspectServer(input, output, session, values)
 
   ## WORDS ----
   wordsServer(input, output, session, values, statsValues)

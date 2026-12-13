@@ -11,6 +11,7 @@ files <- c(
   "tallTopicModel.R",
   "tallEmbeddings.R",
   "tallSentiment.R",
+  "tallOverTime.R",
   "tallReport.R",
   "tallVisualization.R",
   "tallLanguages.R",
@@ -25,6 +26,8 @@ files <- c(
   "overview.R",
   "featureroles.R",
   "keyness.R",
+  "overtime.R",
+  "aspect.R",
   "words.R",
   "collocation.R",
   "documents.R",
@@ -149,10 +152,12 @@ preprocessing_ui <- preprocessingUI()
 words_ui <- wordsUI()
 documents_ui <- documentsUI()
 fg_ui <- filters_groupsUI()
+overtime_ui <- overTimeUI()
 
 body <- dashboardBody(
   customTheme(),
   cssTags(), ## CSS tags
+  documentReaderJS(), ## doc ids open the full text
   tabItems(
     ## TALL PAGE ----
     homeUI(),
@@ -258,11 +263,20 @@ body <- dashboardBody(
     ### Emotion Detection ----
     documents_ui$emotion,
 
+    ### Aspect Sentiment ----
+    aspectUI(),
+
     ### Abstractive Summarization ----
     documents_ui$abs_summ,
 
     ### Extractive Summarization ----
     documents_ui$ext_summ,
+
+    ## OVER TIME ----
+    overtime_ui$vocabulary,
+    overtime_ui$sentiment,
+    overtime_ui$keyness,
+    overtime_ui$evolution,
 
     ## REPORT ----
     reportUI(),

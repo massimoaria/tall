@@ -325,6 +325,19 @@ short2long <- function(df, myC) {
 }
 
 
+## Custom PoS list read back from a .tall file. Before 2210640 the save from
+## Multi-Word Creation wrote the RAKE table (Multi-Words, Freq, Length,
+## method) into this slot. Its second column is entirely numeric, which a
+## PoS-tag column never is: such a slot is dropped instead of being shown as
+## terms and tags.
+checkCustomLists <- function(x) {
+  if (is.data.frame(x) && ncol(x) >= 2 && nrow(x) > 0 && is.numeric(x[[2]])) {
+    return(NULL)
+  }
+  x
+}
+
+
 ## Labels sheets Report
 
 dfLabel <- function() {
@@ -348,6 +361,8 @@ dfLabel <- function() {
     "SyntacticComplexity",
     "SVOTriplets",
     "PolarityDetection",
+    "EmotionAnalysis",
+    "Clustering",
     "AbstractiveSummarization",
     "ExtractiveSummarization"
   )
@@ -372,6 +387,8 @@ dfLabel <- function() {
     "Syntactic Complexity",
     "SVO Triplets",
     "Polarity Detection",
+    "Emotion Analysis",
+    "Word Clustering",
     "Abstractive Summarization",
     "Extractive Summarization"
   )
@@ -571,6 +588,7 @@ To ensure the functionality of Biblioshiny,
   values$normButton <- FALSE
   values$path <- NULL
   values$custom_lists <- NULL
+  values$synonyms_log <- NULL
   values$txt <- data.frame()
   values$corpusElements <- data.frame()
   values$txtOriginal <- data.frame()
@@ -644,6 +662,15 @@ To ensure the functionality of Biblioshiny,
   values$keynessGroup2 <- NULL
   values$keynessGroupsApplied <- FALSE
 
+  # Over Time results
+  values$otVocab <- NULL
+  values$otSent <- NULL
+  values$otKey <- NULL
+  values$otEvo <- NULL
+  values$aspectSent <- NULL
+  values$otVocabGemini <- values$otSentGemini <- values$otKeyGemini <- NULL
+  values$otEvoGemini <- values$aspectGemini <- NULL
+
   return(values)
 }
 
@@ -714,8 +741,12 @@ saveTall <- function(
   ## readable file — and TRUE/TRUE is what such a session was tagged with,
   ## since it was the only behaviour available.
   token_lowercase = TRUE,
-  lemma_lowercase = TRUE
+  lemma_lowercase = TRUE,
+  ## the synonym lists applied (see synonymsLog()); same object name as the
+  ## desktop app writes, so the two read each other's files
+  synonyms = NULL
 ) {
+  tallapp_synonyms <- synonyms
   D <- date()
   D <- strsplit(gsub("\\s+", " ", D), " ")
   D <- paste(unlist(D)[c(1, 2, 3, 5)], collapse = " ")
@@ -731,7 +762,8 @@ saveTall <- function(
     generalTerm,
     corpus_description,
     token_lowercase,
-    lemma_lowercase
+    lemma_lowercase,
+    tallapp_synonyms
   )
 }
 
@@ -807,3 +839,127 @@ resetModalButtons <- function(session) {
 #### language models repo ----
 
 
+
+### DOCUMENT READER ----
+
+## The full text of a document with the occurrences of `query` highlighted:
+## the original sentences grouped by paragraph (tokens joined by spaces when
+## the corpus has no sentence text). `query` is matched on the `term` column,
+## a multi-word query as a run of consecutive tokens; an empty query gives the
+## plain text. Returns the HTML, the number of highlighted tokens and of
+## tokens.
+documentReader <- function(dfTag, doc_id, query = NULL, term = "token", case_sensitive = FALSE) {
+  d <- dfTag[dfTag$doc_id == doc_id, , drop = FALSE]
+  if (nrow(d) == 0) {
+    return(NULL)
+  }
+  num <- function(x) suppressWarnings(as.numeric(as.character(x)))
+  par_id <- if ("paragraph_id" %in% names(d)) num(d$paragraph_id) else rep(1, nrow(d))
+  d <- d[order(par_id, num(d$sentence_id), num(d$term_id)), , drop = FALSE]
+  par_id <- if ("paragraph_id" %in% names(d)) num(d$paragraph_id) else rep(1, nrow(d))
+
+  hit <- rep(FALSE, nrow(d))
+  q <- if (is.null(query)) character(0) else strsplit(trimws(query), "[[:space:]_]+")[[1]]
+  q <- q[nzchar(q)]
+  if (length(q) > 0) {
+    v <- as.character(d[[term]])
+    if (!case_sensitive) {
+      v <- tolower(v)
+      q <- tolower(q)
+    }
+    v[is.na(v)] <- "\u0001"
+    sent <- paste(par_id, d$sentence_id)
+    n <- length(q)
+    if (n <= nrow(d)) {
+      for (i in seq_len(nrow(d) - n + 1)) {
+        idx <- i:(i + n - 1)
+        if (all(v[idx] == q) && length(unique(sent[idx])) == 1) hit[idx] <- TRUE
+      }
+    }
+  }
+
+  mark <- function(x) paste0("<mark style='background:#ffeb3b; color:#333; padding:1px 2px; border-radius:3px;'>", x, "</mark>")
+  esc <- htmltools::htmlEscape
+  ## one sentence: its original text, each token located left to right
+  sentenceHTML <- function(rows) {
+    tok <- as.character(d$token[rows])
+    h <- hit[rows]
+    text <- if ("sentence" %in% names(d)) as.character(d$sentence[rows[1]]) else NA_character_
+    if (is.na(text) || !nzchar(text)) {
+      return(paste(ifelse(h, mark(esc(tok)), esc(tok)), collapse = " "))
+    }
+    low <- tolower(text)
+    out <- character(0)
+    cursor <- 1
+    for (k in seq_along(tok)) {
+      if (!h[k]) next
+      pos <- regexpr(tolower(tok[k]), substring(low, cursor), fixed = TRUE)
+      if (pos < 0) next
+      start <- cursor + pos - 1
+      end <- start + nchar(tok[k]) - 1
+      out <- c(out, esc(substr(text, cursor, start - 1)), mark(esc(substr(text, start, end))))
+      cursor <- end + 1
+    }
+    paste0(paste(out, collapse = ""), esc(substring(text, cursor)))
+  }
+  sent_key <- paste(par_id, d$sentence_id, sep = "\r")
+  sentences <- split(seq_len(nrow(d)), factor(sent_key, levels = unique(sent_key)))
+  sent_par <- par_id[vapply(sentences, `[`, integer(1), 1)]
+  sent_html <- vapply(sentences, sentenceHTML, character(1))
+  paragraphs <- tapply(sent_html, factor(sent_par, levels = unique(sent_par)), paste, collapse = " ")
+  html <- paste0(
+    "<div style='font-family: Georgia, serif; font-size: 15px; color: #333; line-height: 1.8;'>",
+    paste0("<p style='margin-bottom: 18px; text-align: justify;'>", paragraphs, "</p>", collapse = "\n"),
+    "</div>"
+  )
+  list(html = html, n_hits = sum(hit), n_tokens = nrow(d))
+}
+
+## The modal showing a document reader.
+documentReaderModal <- function(doc_id, reader, query = NULL) {
+  footer_text <- if (!is.null(query) && nzchar(query)) {
+    paste0(reader$n_hits, " highlighted occurrences of “", query, "”")
+  } else {
+    paste(format(reader$n_tokens, big.mark = ","), "tokens")
+  }
+  modalDialog(
+    title = tags$h4(icon("file-lines"), " Document: ", doc_id),
+    tags$div(
+      style = "max-height: 70vh; overflow-y: auto; padding: 20px; background: #fff; border: 1px solid #ddd; border-radius: 5px;",
+      HTML(reader$html)
+    ),
+    size = "l",
+    easyClose = TRUE,
+    footer = tagList(tags$span(style = "float:left; color:#666; padding-top:7px;", footer_text), modalButton("Close"))
+  )
+}
+
+## Clicking a document id opens its full text: any cell of a table column
+## named like a document id (doc_id, Doc ID, D_id, Document) and any element
+## carrying data-doc-id send `openDocument` (doc id, the table's output id,
+## and an optional query/term); the server ignores ids not in the corpus.
+documentReaderJS <- function() {
+  tags$script(HTML("
+$(document).on('click', 'table.dataTable tbody td', function() {
+  var td = $(this), table = td.closest('table');
+  var th = table.find('thead tr:first th').eq(td.index());
+  var name = $.trim(th.text()).toLowerCase().replace(/[^a-z]/g, '');
+  if (['docid', 'did', 'document', 'doc'].indexOf(name) < 0) return;
+  var id = $.trim(td.text());
+  if (!id) return;
+  var out = td.closest('.datatables').attr('id') || '';
+  Shiny.setInputValue('openDocument', {doc_id: id, table: out, nonce: Math.random()}, {priority: 'event'});
+});
+$(document).on('mouseover', 'table.dataTable tbody td', function() {
+  var td = $(this), th = td.closest('table').find('thead tr:first th').eq(td.index());
+  var name = $.trim(th.text()).toLowerCase().replace(/[^a-z]/g, '');
+  if (['docid', 'did', 'document', 'doc'].indexOf(name) >= 0) td.css({cursor: 'pointer', textDecoration: 'underline'});
+});
+$(document).on('click', '[data-doc-id]', function() {
+  var el = $(this);
+  Shiny.setInputValue('openDocument', {doc_id: String(el.data('doc-id')), table: '',
+    query: el.attr('data-doc-query') || '', term: el.attr('data-doc-term') || '', nonce: Math.random()},
+    {priority: 'event'});
+});
+"))
+}

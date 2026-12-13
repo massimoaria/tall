@@ -442,6 +442,7 @@ helpContent <- function() {
       <p><strong>de Marneffe, M.-C., Manning, C.D., Nivre, J., &amp; Zeman, D.</strong> (2021) <i>Universal Dependencies.</i> <strong>Computational Linguistics</strong>, 47(2), 255-308.</p>
     </div>
 
+        <p><strong>Also match on tokens/lemmas</strong>: tick it to match each list term against both the lemma and the token column (when both match, the lemma wins).</p>
     </body>"
 
   ## synonyms ----
@@ -509,6 +510,7 @@ helpContent <- function() {
       <p><strong>Manning, C.D., Raghavan, P., &amp; Sch&uuml;tze, H.</strong> (2008) <i>Introduction to Information Retrieval.</i> Cambridge University Press. Chapter 2: The term vocabulary and postings lists.</p>
     </div>
 
+        <p><strong>Also merge in the token/lemma column</strong>: tick it to rewrite the synonyms in both columns. The lists applied are saved in the <em>.tall</em> file and listed on this page when the corpus is reloaded.</p>
     </body>"
 
   ## pos selection ----
@@ -986,7 +988,8 @@ helpContent <- function() {
           <p>With <strong>customizable, interactive exploration of the text</strong>, the <strong>Words in Context</strong> tool in TALL gives you <strong>a closer reading of the language patterns</strong> in large textual datasets.</p>
 
 
-          </body>"
+              <p><strong>Full text</strong>: click a document id (in the concordance, in the In-Document table or its View button) to read the whole document with the searched word highlighted. A document id clicked in any other table of the app opens the document's plain text.</p>
+    </body>"
 
   ## keyness ----
   keyness <- "<body>
@@ -1057,7 +1060,12 @@ helpContent <- function() {
     <p>The <strong>Log-Likelihood test (G²)</strong> is the main keyness measure in TALL (<strong>Dunning, 1993</strong>). It tests whether the observed frequency difference between the target and reference corpus is statistically significant. The G² statistic follows a chi-squared distribution and is less sensitive to corpus size than the alternatives. Higher absolute values indicate stronger keyness: positive values mean overuse, negative values mean underuse.</p>
 
     <h4><em>Sig_corrected (Statistical Significance)</em></h4>
-    <p>The <strong>corrected significance level</strong> tells you whether the keyness difference is still statistically significant after <strong>correction for multiple testing</strong> (for example, Bonferroni or FDR correction). The correction keeps random variation from being read as distinctiveness. The usual significance thresholds are p < .001, p < .01, and p < .05.</p>
+    <p>The <strong>corrected significance level</strong> tells you whether the keyness difference is still statistically significant after <strong>correction for the number of terms tested</strong>. The thresholds are p < .001, p < .01, and p < .05, and terms that reach none of them are not shown. The <strong>Significance Correction</strong> option sets how p is corrected:</p>
+    <ul>
+      <li><strong>Bonferroni (p × n)</strong>, the default: p is multiplied by n (capped at 1). This is conservative and keeps far fewer terms.</li>
+      <li><strong>TALL classic (p / n)</strong>, the behaviour of earlier versions: p is divided by the number of terms n. This is more permissive than the raw p, so many terms are kept.</li>
+    </ul>
+    <p>The correction changes only which terms are kept and their stars: G2, the other measures and the ranking stay the same.</p>
 
     <h4><em>Obs_Freq (Observed Frequency)</em></h4>
     <p>The <strong>observed frequency</strong> is the actual count of the word in the target corpus. This raw count gives context for how common the term is in the texts you analyzed.</p>
@@ -1380,6 +1388,10 @@ helpContent <- function() {
     </ul>
 
     <hr>
+    <h4><strong>Network Statistics</strong></h4>
+    <p>The tiles above the results describe the network shown, i.e. the links left after the pruning, without link weights (as in the community detection, so the modularity is the one the communities maximise): <strong>nodes</strong>, <strong>links</strong>, <strong>density</strong> (share of all possible links that are present), <strong>diameter</strong> and <strong>mean distance</strong> (longest and average shortest path between connected words), <strong>transitivity</strong> (share of connected triples that close into triangles), <strong>communities</strong> and <strong>modularity</strong>.</p>
+    <p>The Words table adds, for each word, its <strong>degree</strong> (number of links), <strong>betweenness</strong> (how many shortest paths between other words pass through it), <strong>closeness</strong> (normalised, within its connected component) and <strong>PageRank</strong>.</p>
+
     <h4><strong>Applications</strong></h4>
     <ul>
       <li><strong>Thematic mapping:</strong> identify research trends and conceptual structures in academic literature.</li>
@@ -1459,7 +1471,14 @@ helpContent <- function() {
 
   <hr>
 
-  <h4><strong>Features</strong></h4>
+  <h4><strong>Network Statistics</strong></h4>
+    <p>The tiles above the results describe the network shown, i.e. the links left after the pruning, without link weights (as in the community detection, so the modularity is the one the communities maximise): <strong>nodes</strong>, <strong>links</strong>, <strong>density</strong> (share of all possible links that are present), <strong>diameter</strong> and <strong>mean distance</strong> (longest and average shortest path between connected words), <strong>transitivity</strong> (share of connected triples that close into triangles), <strong>communities</strong> and <strong>modularity</strong>.</p>
+    <p>The Words table adds, for each word, its <strong>degree</strong> (number of links), <strong>betweenness</strong> (how many shortest paths between other words pass through it), <strong>closeness</strong> (normalised, within its connected component) and <strong>PageRank</strong>.</p>
+
+    <h4><strong>Documents</strong></h4>
+    <p>The <em>Documents</em> tab affiliates each document to the themes: a theme weighs the document by the PageRank of its words in the theme (computed on the theme's co-occurrences) divided by their occurrences, and the weights are normalised to memberships that sum to 1. A document is <strong>assigned</strong> to its best theme when that membership is at least 50%, otherwise it is <em>n.a.</em>; the second and third themes are listed too. Hovering a bubble of the map shows every word of its cluster.</p>
+
+    <h4><strong>Features</strong></h4>
 
   <ul>
     <li>Generate a thematic map from any textual dataset that you have preprocessed and tokenized in TALL.</li>
@@ -2120,6 +2139,59 @@ helpContent <- function() {
 
       </body>"
 
+
+  overtime <- "<body>
+    <h3>Over Time</h3>
+    <p>The <strong>Over Time</strong> analyses follow the corpus along the <strong>Time variable</strong> assigned in <em>Features &gt; Feature Roles</em>: a date, or a numeric column such as a year. A year or a date imported from Excel as text is recognised too.</p>
+
+    <h4>The periods</h4>
+    <ul>
+      <li>With a <strong>date</strong>, the periods are those of the aggregation chosen in Feature Roles (day, week, month, quarter or year).</li>
+      <li>With a <strong>number</strong>, each value is a period while there are at most 30 values. Beyond that, or when you set <em>Periods</em> to a number, the values are cut into that many <strong>contiguous periods holding similar numbers of documents</strong> (10 by default), labelled first&ndash;last value.</li>
+      <li>Only the documents selected in <em>Filter</em> are used. Documents without a time value are left out, and the line above the results says how many.</li>
+    </ul>
+
+    <h4>Vocabulary over Time</h4>
+    <p>The statistics of the <em>Overview</em> (tokens, types, TTR, hapax, Guiraud, lexical density, Gini, Yule's K, ...) computed on each period's own documents. TTR, Hapax and Guiraud fall as a text grows: read them against Tokens before calling a change in them a change in the corpus.</p>
+
+    <h4>Sentiment over Time</h4>
+    <p>The <em>Polarity Detection</em> scores of each document, averaged (mean or median) per period, the share of documents in each polarity class, and the mix of the eight NRC emotions within each period. Each document's score is squashed into (-1, 1), so long documents saturate: read a change as more positive documents rather than as stronger feeling. Languages without an emotion lexicon still get the polarity.</p>
+
+    <h4>Keyness over Time</h4>
+    <p>Each period is compared, with the <em>Two Corpus</em> keyness, either with the <strong>previous period</strong> (what entered the discourse; the first period has nothing to compare with) or with the <strong>rest of the corpus</strong>. The trajectory plots the frequency per 1000 tokens of the main keywords, which is comparable across periods while G&sup2; is not; the heatmap shows G&sup2; per period, positive for keywords and negative for anti-keywords. Periods with fewer than 5 documents are flagged: their keyness rests on very little text.</p>
+
+    <h4>Thematic Evolution</h4>
+    <p>A <em>Thematic Map</em> is built on each period, and the themes of consecutive periods are linked when they share terms (Aria et al., 2026b; <em>Science Mapping Analysis</em>, sec. 8.3).</p>
+    <ul>
+      <li>Inside each theme, the terms are weighted by their <strong>PageRank</strong> on the theme's own links. Each document is affiliated to the themes in proportion to the PageRank of its terms (a <strong>fuzzy</strong> affiliation); the <strong>fuzzy size</strong> of a theme is the number of documents it holds.</li>
+      <li>The <strong>lineage strength</strong> from a theme A to a theme B is L = &alpha; &middot; I<sub>w</sub> + (1 &minus; &alpha;) &middot; &Omega;: the <strong>weighted inclusion</strong> I<sub>w</sub> is the share of A's PageRank on the shared terms (how much of A goes on into B), the <strong>mutual importance</strong> &Omega; is how central the shared terms are in both.</li>
+      <li>A lineage is kept when L &ge; &theta; <strong>or</strong> it is among the k strongest of its source theme. &theta; is reported as a percentile of the corpus's lineage strengths: tune it to the corpus.</li>
+      <li>Each theme gets a pattern: <strong>Emergence</strong> (no predecessor), <strong>Continuation</strong>, <strong>Merging</strong> (several predecessors), <strong>Splitting</strong> (several successors), <strong>Disappearance</strong> (no successor). The <strong>Pathways</strong> table follows each line of themes from its start to its end; its strength is the product of the lineages along it.</li>
+      <li>Two periods are the default: with two periods there is a single transition, so raise <em>Periods</em> to follow longer lines.</li>
+    </ul>
+    <p><strong>Aria, M., et al. (2026b).</strong> <i>Rethinking Thematic Evolution in Science Mapping.</i> <strong>Journal of Informetrics</strong>.</p>
+          <p><strong>TALL AI</strong>: each view has a TALL AI tab that sends the view's results (the tables, period by period) to Gemini for an interpretation; the interpretation goes into the report with the view.</p>
+    </body>"
+
+
+  aspectsentiment <- "<body>
+    <h3>Aspect Sentiment</h3>
+    <p><strong>Aspect Sentiment</strong> tells <em>what</em> the opinions are about. An <strong>aspect</strong> is a noun (or a multi-word containing it, e.g. <em>front desk</em>); its <strong>opinions</strong> are the words of the polarity lexicon (adjectives, verbs or nouns) that the <strong>dependency tree</strong> links to it within a sentence. Polarity Detection, instead, scores each whole document.</p>
+    <h4>How an opinion is linked to an aspect</h4>
+    <ul>
+      <li><strong>amod</strong>: an adjective modifying the noun (<em>a dirty room</em>);</li>
+      <li><strong>predicate</strong>: an adjective or noun predicated of the subject (<em>the staff was friendly</em>, <em>the stay was a disaster</em>);</li>
+      <li><strong>xcomp</strong>: an adjective completing a verb (<em>the room looked clean</em>);</li>
+      <li><strong>verb</strong>: an opinion verb and its object, or its subject when there is no object (<em>we loved the view</em>, <em>the shower leaked</em>);</li>
+      <li><strong>conj</strong>: conjoined opinions share the aspect (<em>clean but small</em>), conjoined subjects or objects share the opinion (<em>staff and service were great</em>).</li>
+    </ul>
+    <p>A negation depending on the opinion word flips its sign and is shown with it (<em>not clean</em>). The tree is read as parsed, before the Multi-Word merge.</p>
+    <h4>Results</h4>
+    <p>The aspects with most opinions are kept (<em>Aspects</em>), plus those listed in <em>Also include</em>. For each: mentions (sentences where the noun occurs), documents, positive and negative opinions, and the <strong>net score</strong> (positive &minus; negative) / (positive + negative). <em>Detail</em> shows the opinion words and the sentences of one aspect.</p>
+    <p><strong>Limits</strong>: implicit opinions (<em>the room had no window</em>) and opinions spread over several sentences are not found; the result depends on the quality of the dependency parse and of the lexicon.</p>
+          <p><strong>TALL AI</strong>: the TALL AI tab sends the aspect table to Gemini for an interpretation, which goes into the report with the results.</p>
+    </body>"
+
   return(list(
     importmenu = importmenu,
     split = split,
@@ -2148,6 +2220,8 @@ helpContent <- function() {
     svo = svo,
     polaritydetection = polaritydetection,
     emotionanalysis = emotionanalysis,
-    summarization = summarization
+    summarization = summarization,
+    overtime = overtime,
+    aspectsentiment = aspectsentiment
   ))
 }

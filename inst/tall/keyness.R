@@ -108,6 +108,20 @@ keynessUI <- function() {
                     "Delta P" = "DeltaP"
                   ),
                   selected = "G2"
+                ),
+                selectInput(
+                  inputId = "keyness_correction",
+                  label = "Significance Correction:",
+                  choices = c(
+                    "Bonferroni (p \u00d7 n)" = "bonferroni",
+                    "TALL classic (p / n)" = "classic"
+                  ),
+                  selected = "bonferroni"
+                ),
+                helpText(
+                  "Only which terms are kept, and their stars, change: G2 and the ranking do not. ",
+                  "Bonferroni multiplies p by the number of terms; ",
+                  "'TALL classic' divides it, as earlier versions did, and keeps far more terms."
                 )
                 # ,
                 # checkboxGroupInput(
@@ -322,6 +336,33 @@ keynessUI <- function() {
   )
 }
 
+## PoS tags compared in the two-corpus keyness (also used by Keyness over Time)
+keynessTwoCorpusUpos <- c(
+  "ADJ",
+  "ADP",
+  "ADV",
+  "AUX",
+  "CCONJ",
+  "DET",
+  "EMAIL",
+  "EMOJI",
+  "HASH",
+  "INTJ",
+  "IP_ADDRESS",
+  "MENTION",
+  "MULTIWORD",
+  "NOUN",
+  "NUM",
+  "PRON",
+  "PROPN",
+  "PUNCT",
+  "SCONJ",
+  "SYM",
+  "TO_REMOVE",
+  "URL",
+  "VERB"
+)
+
 ## Keyness Analysis Server ----
 
 keynessServer <- function(input, output, session, values) {
@@ -358,40 +399,13 @@ keynessServer <- function(input, output, session, values) {
         distinct(upos) %>%
         pull(upos)
 
-      if (approach == "refrence_corpus") {
+      if (approach == "reference_corpus") {
         upos <- intersect(
           available_upos,
           c("NOUN", "VERB", "ADJ", "ADV")
         )
       } else {
-        upos <- intersect(
-          available_upos,
-          c(
-            "ADJ",
-            "ADP",
-            "ADV",
-            "AUX",
-            "CCONJ",
-            "DET",
-            "EMAIL",
-            "EMOJI",
-            "HASH",
-            "INTJ",
-            "IP_ADDRESS",
-            "MENTION",
-            "MULTIWORD",
-            "NOUN",
-            "NUM",
-            "PRON",
-            "PROPN",
-            "PUNCT",
-            "SCONJ",
-            "SYM",
-            "TO_REMOVE",
-            "URL",
-            "VERB"
-          )
-        )
+        upos <- intersect(available_upos, keynessTwoCorpusUpos)
       }
 
       # Increment counter to force re-rendering
@@ -409,6 +423,22 @@ keynessServer <- function(input, output, session, values) {
         return(NULL)
       }
 
+      # The document filter can leave one of the two groups empty
+      if (approach == "two_corpus") {
+        groups_left <- values$dfTag %>%
+          dplyr::filter(docSelected, !is.na(keyness_group)) %>%
+          dplyr::distinct(keyness_group) %>%
+          dplyr::pull(keyness_group)
+        if (!all(c(1, 2) %in% groups_left)) {
+          showNotification(
+            "Error: with the current document filter, one of the two keyness groups has no documents.",
+            type = "error",
+            duration = 10
+          )
+          return(NULL)
+        }
+      }
+
       if (length(upos) == 0) {
         showNotification(
           "Error: No valid PoS Tag selected.",
@@ -423,7 +453,7 @@ keynessServer <- function(input, output, session, values) {
 
         # Run keyness analysis with selected approach
         results <- tall_keyness_analysis(
-          dfTag = values$dfTag,
+          dfTag = values$dfTag %>% dplyr::filter(docSelected),
           approach = approach,
           language = values$language,
           N = input$keyness_n,
@@ -433,8 +463,21 @@ keynessServer <- function(input, output, session, values) {
             approach == "reference_corpus",
             "token",
             values$generalTerm
-          )
+          ),
+          correction = if (is.null(input$keyness_correction)) {
+            "bonferroni"
+          } else {
+            input$keyness_correction
+          }
         )
+
+        # No significant term is a result, not an error: say so instead of
+        # letting the plots and the word cloud fail on an empty table
+        if (nrow(results$results) == 0) {
+          showNotification(keynessEmptyMessage(values$dfTag, approach, results$correction), type = "warning", duration = 20)
+          values$keyness_results <- NULL
+          return(NULL)
+        }
 
         incProgress(0.7, detail = "Generating plots...")
         if (is.null(input$keyness_measure)) {
@@ -753,6 +796,24 @@ keynessServer <- function(input, output, session, values) {
 
 ## Keyness Analysis Function ----
 
+## Why a keyness run returned no term, and what to try.
+keynessEmptyMessage <- function(dfTag, approach, correction) {
+  corr <- if (is.null(correction) || correction == "none") "" else paste0(" with the ", tools::toTitleCase(correction), " correction")
+  sizes <- ""
+  if (approach == "two_corpus" && "keyness_group" %in% names(dfTag)) {
+    d <- dfTag[dfTag$docSelected & !is.na(dfTag$keyness_group), c("doc_id", "keyness_group")]
+    d <- d[!duplicated(d$doc_id), ]
+    sizes <- paste0(
+      " (Group 1: ", sum(d$keyness_group == 1), " documents, Group 2: ",
+      sum(d$keyness_group == 2), " documents)"
+    )
+  }
+  paste0(
+    "No term is significantly ", if (approach == "two_corpus") "different between the two groups" else "key",
+    corr, sizes, ". Try a less strict correction, a lower minimum length, or larger groups."
+  )
+}
+
 tall_keyness_analysis <- function(
   dfTag,
   approach = c("reference_corpus", "two_corpus"),
@@ -760,10 +821,12 @@ tall_keyness_analysis <- function(
   N = 2000,
   min.char = 3,
   upos_list = c("NOUN", "VERB"),
-  term = "token"
+  term = "token",
+  correction = c("bonferroni", "classic")
 ) {
   # Match the approach argument
   approach <- match.arg(approach)
+  correction <- match.arg(correction)
 
   # ============================================================================
   # APPROACH 1: REFERENCE CORPUS (original implementation)
@@ -931,7 +994,7 @@ tall_keyness_analysis <- function(
       phi = sqrt(X2 / N),
       MI = log2(O11 / E11),
       t.score = (O11 - E11) / sqrt(O11),
-      PMI = log2((O11 / N) / ((O11 + O12) / N) * ((O11 + O21) / N)),
+      PMI = log2((O11 / N) / (((O11 + O12) / N) * ((O11 + O21) / N))),
       DeltaP = (O11 / R1) - (O21 / R2),
       LogOddsRatio = log(
         ((O11 + 0.5) * (O22 + 0.5)) / ((O12 + 0.5) * (O21 + 0.5))
@@ -954,13 +1017,16 @@ tall_keyness_analysis <- function(
       SignedDKL = ifelse(O11 > 0, O11 * log(O11 / ((O11 + O12) / 2)), 0) -
         ifelse(O12 > 0, O12 * log(O12 / ((O11 + O12) / 2)), 0)
     ) %>%
-    # Determine Bonferroni corrected significance
+    # Significance corrected for the number of terms tested. "classic" is
+    # the p / n of earlier versions (the inverse of a Bonferroni correction,
+    # so more permissive than the raw p); "bonferroni" is min(p * n, 1).
     dplyr::mutate(
+      p_adj = if (correction == "bonferroni") pmin(p * Rws, 1) else p / Rws,
       Sig_corrected = dplyr::case_when(
-        p / Rws > .05 ~ "n.s.",
-        p / Rws > .01 ~ "p < .05*",
-        p / Rws > .001 ~ "p < .01**",
-        p / Rws <= .001 ~ "p < .001***",
+        p_adj > .05 ~ "n.s.",
+        p_adj > .01 ~ "p < .05*",
+        p_adj > .001 ~ "p < .01**",
+        p_adj <= .001 ~ "p < .001***",
         T ~ "N.A."
       )
     ) %>%
@@ -993,7 +1059,8 @@ tall_keyness_analysis <- function(
         "op",
         "t.score",
         "z.score",
-        "Rws"
+        "Rws",
+        "p_adj"
       ))
     ) %>%
     # Relocate important columns to the front
@@ -1030,6 +1097,7 @@ tall_keyness_analysis <- function(
   return(list(
     results = assoc_tb3,
     approach = approach,
+    correction = correction,
     corpus1_size = if (approach == "two_corpus") n_tokens_corpus1 else NULL,
     corpus2_size = if (approach == "two_corpus") n_tokens_corpus2 else NULL,
     normalization_ratio = if (approach == "two_corpus") {
@@ -1125,16 +1193,15 @@ plot_tall_keyness <- function(
   N = 10,
   approach = "reference_corpus"
 ) {
-  # Get top N and bottom N keywords
-  top <- assoc_tb3 %>%
+  # Get top N and bottom N keywords. With fewer than 2N terms the two halves
+  # would share rows (drawn twice, as doubled bars): cut where they meet.
+  sorted <- assoc_tb3 %>%
     dplyr::ungroup() %>%
-    dplyr::arrange(desc(.data[[measure]])) %>%
-    dplyr::slice_head(n = N)
-
-  bot <- assoc_tb3 %>%
-    dplyr::ungroup() %>%
-    dplyr::arrange(desc(.data[[measure]])) %>%
-    dplyr::slice_tail(n = N)
+    dplyr::arrange(desc(.data[[measure]]))
+  n_terms <- nrow(sorted)
+  n_top <- min(N, n_terms)
+  top <- sorted %>% dplyr::slice_head(n = n_top)
+  bot <- sorted %>% dplyr::slice_tail(n = min(N, n_terms - n_top))
 
   names(top)[which(names(top) %in% measure)] <- "Measure"
   names(bot)[which(names(bot) %in% measure)] <- "Measure"
@@ -1159,7 +1226,7 @@ plot_tall_keyness <- function(
     geom_bar(stat = "identity") +
     geom_text(
       aes(
-        y = ifelse(Measure > 0, Measure - 50, Measure + 50),
+        y = Measure / 2,
         label = round(Measure, 1)
       ),
       color = "white",

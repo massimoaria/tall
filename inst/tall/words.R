@@ -319,6 +319,21 @@ wordsUI <- function() {
                         step = 1
                       )
                     )
+                  ),
+                  fluidRow(
+                    column(
+                      6,
+                      # shorter segments are left unclassified: on short
+                      # documents a few fragments of rare words otherwise
+                      # dominate the chi2 and no split is possible
+                      numericInput(
+                        "w_rein_min_uc_terms",
+                        label = "Min. Terms per Segment",
+                        value = 10,
+                        min = 0,
+                        step = 1
+                      )
+                    )
                   )
                 )
               ),
@@ -686,7 +701,7 @@ wordsUI <- function() {
             )
           ),
           tabPanel(
-            title = "Singular Values", icon = icon("chart-line"),
+            title = "Explained Inertia", icon = icon("chart-line"),
             br(),
             shinycssloaders::withSpinner(
               DT::DTOutput("caSingularValueTable"),
@@ -1012,6 +1027,7 @@ wordsUI <- function() {
           style = style_opt
         )
       ),
+      fluidRow(column(12, uiOutput("w_networkCoocStats"))),
       fluidRow(
         tabsetPanel(
           type = "tabs",
@@ -1241,6 +1257,7 @@ wordsUI <- function() {
           style = style_opt
         )
       ),
+      fluidRow(column(12, uiOutput("w_networkTMStats"))),
       fluidRow(
         tabsetPanel(
           type = "tabs",
@@ -1281,6 +1298,18 @@ wordsUI <- function() {
             br(),
             shinycssloaders::withSpinner(
               DT::DTOutput("w_networkTMWordTable"),
+              color = getOption("spinner.color", default = "#4F7942")
+            )
+          ),
+          tabPanel(
+            title = "Documents", icon = icon("file-lines"),
+            br(),
+            helpText(
+              "Each document is affiliated to the themes in proportion to the PageRank of its words in each theme; ",
+              "it is assigned to its best theme when that membership is at least 50%, otherwise n.a."
+            ),
+            shinycssloaders::withSpinner(
+              DT::DTOutput("w_networkTMDocTable"),
               color = getOption("spinner.color", default = "#4F7942")
             )
           ),
@@ -1757,8 +1786,21 @@ wordsServer <- function(input, output, session, values, statsValues) {
         min_segment_size = input$w_rein_min_segments,
         min_split_members = input$w_rein_min_split_members,
         cc_test = input$w_rein_cc_test,
-        tsj = input$w_rein_tsj
+        tsj = input$w_rein_tsj,
+        min_uc_terms = input$w_rein_min_uc_terms
       )
+      if (is.null(values$reinert)) {
+        showNotification(
+          paste(
+            "No cluster could be computed: the segments do not share enough",
+            "terms. Try a larger Segment Length, a higher Min. Terms per",
+            "Segment or a lower Min. Segments per Cluster."
+          ),
+          type = "error",
+          duration = 10
+        )
+        req(FALSE)
+      }
 
       values$tc <- tall::term_per_cluster(
         values$reinert,
@@ -2095,24 +2137,18 @@ wordsServer <- function(input, output, session, values, statsValues) {
         rename(Label = rowname)
 
       # dfCA
-      if (length(values$CA$ca$sv) < 10) {
-        values$dfCA <- data.frame(
-          dim = paste0("Dim ", 1:length(values$CA$ca$sv)),
-          sv = (values$CA$ca$sv / sum(values$CA$ca$sv) * 100),
-          svcorr = values$CA$ca$eigCorrectedNorm
-        )
-      } else {
-        values$dfCA <- data.frame(
-          dim = paste0("Dim ", 1:10),
-          sv = (values$CA$ca$sv / sum(values$CA$ca$sv) * 100)[1:10],
-          svcorr = values$CA$ca$eigCorrectedNorm[1:10]
-        )
-      }
-      values$dfCA <- values$dfCA %>%
+      nDimTab <- min(10, length(values$CA$ca$eig))
+      values$dfCA <- data.frame(
+        dim = paste0("Dim ", seq_len(nDimTab)),
+        eig = values$CA$ca$eig[seq_len(nDimTab)],
+        pct = values$CA$ca$inertiaPct[seq_len(nDimTab)],
+        cum = cumsum(values$CA$ca$inertiaPct)[seq_len(nDimTab)]
+      ) %>%
         rename(
           "Factorial Dimension" = dim,
-          "Singular Values" = sv,
-          "Corrected Explained Inertia" = svcorr
+          "Eigenvalue" = eig,
+          "Explained Inertia (%)" = pct,
+          "Cumulative Inertia (%)" = cum
         )
     }
   )
@@ -2192,13 +2228,13 @@ wordsServer <- function(input, output, session, values, statsValues) {
     DTformat(
       values$dfCA,
       size = "100%",
-      filename = "CAWordSingualValueTable",
+      filename = "CAWordExplainedInertiaTable",
       pagelength = TRUE,
-      left = 1, # right=2:3,
-      numeric = 2:3,
+      left = 1,
+      numeric = 2:4,
       dom = TRUE,
       filter = "top",
-      round = 2,
+      round = 4,
       col_to_remove = values$generalTerm
     )
   })
@@ -2370,8 +2406,11 @@ wordsServer <- function(input, output, session, values, statsValues) {
           "Group To" = 0
         )
       } else {
+        values$network$stats <- networkStats(values$network$nodes, values$network$edges)
         values$network$nodesData <- values$network$nodes %>%
-          select(label, value, group, color) %>%
+          select(id, label, value, group, color) %>%
+          left_join(values$network$stats$nodes, by = "id") %>%
+          select(-id) %>%
           rename(
             Word = label,
             Frequency = value,
@@ -2406,6 +2445,11 @@ wordsServer <- function(input, output, session, values, statsValues) {
     values$netVis
   })
 
+  output$w_networkCoocStats <- renderUI({
+    netFunction()
+    networkStatsTiles(values$network$stats)
+  })
+
   # gemini button for word network
   output$w_networkGeminiUI <- renderUI({
     values$gemini_model_parameters <- geminiParameterPrompt(
@@ -2425,7 +2469,9 @@ wordsServer <- function(input, output, session, values, statsValues) {
       pagelength = TRUE,
       left = NULL,
       right = NULL,
-      numeric = NULL,
+      numeric = which(names(values$network$nodesData) %in%
+        c("Betweenness", "Closeness", "PageRank")),
+      round = 4,
       dom = TRUE,
       filter = "top",
       col_to_remove = values$generalTerm
@@ -2462,6 +2508,7 @@ wordsServer <- function(input, output, session, values, statsValues) {
       Gem <- values$w_networkGemini %>% string_to_sentence_df()
       list_df <- list(
         Gem,
+        values$network$stats$graph,
         values$network$nodesData,
         values$network$edgesData
       )
@@ -2814,6 +2861,17 @@ wordsServer <- function(input, output, session, values, statsValues) {
         seed = values$random_seed
       )
 
+      values$TM$docClusters <- tryCatch(
+        tmDocumentClusters(
+          filtered,
+          values$TM,
+          term = values$generalTerm,
+          group = group,
+          n = input$nMaxTM
+        ),
+        error = function(e) NULL
+      )
+
       values$TMvis <- net2vis(
         nodes = values$TM$net$nodes,
         edges = values$TM$net$edges,
@@ -2842,6 +2900,11 @@ wordsServer <- function(input, output, session, values, statsValues) {
         )
     }
   )
+
+  output$w_networkTMStats <- renderUI({
+    TMFunction()
+    networkStatsTiles(values$TM$stats)
+  })
 
   output$w_networkTMMapPlot <- renderPlotly({
     TMFunction()
@@ -2884,6 +2947,20 @@ wordsServer <- function(input, output, session, values, statsValues) {
     )
   })
 
+  output$w_networkTMDocTable <- renderDT(server = FALSE, {
+    TMFunction()
+    req(values$TM$docClusters)
+    df <- values$TM$docClusters
+    DTformat(
+      df,
+      size = "100%",
+      filename = "TMDocumentsTable",
+      left = which(!vapply(df, is.numeric, logical(1))),
+      numeric = which(vapply(df, is.numeric, logical(1))),
+      round = 3
+    )
+  })
+
   output$w_networkTMWordTable <- renderDT(server = FALSE, {
     TMFunction()
     df <- values$TM$df_lab %>% select(-Cluster_Frequency)
@@ -2897,7 +2974,8 @@ wordsServer <- function(input, output, session, values, statsValues) {
       pagelength = TRUE,
       left = NULL,
       right = NULL,
-      numeric = NULL,
+      numeric = which(names(df) %in% c("Betweenness", "Closeness", "PageRank")),
+      round = 4,
       dom = TRUE,
       filter = "top",
       col_to_remove = values$generalTerm,
@@ -2931,8 +3009,11 @@ wordsServer <- function(input, output, session, values, statsValues) {
       list_df <- list(
         Gem,
         values$TM$ClusterTable,
-        values$TM$df_lab %>% select(-Cluster_Frequency)
+        values$TM$stats$graph,
+        values$TM$df_lab %>% select(-Cluster_Frequency),
+        values$TM$docClusters
       )
+      list_df <- Filter(Negate(is.null), list_df)
       res <- addDataScreenWb(list_df, wb = values$wb, sheetname = sheetname)
       # values$wb <- res$wb
       owd <- setwd(tempdir())
@@ -2968,7 +3049,8 @@ wordsServer <- function(input, output, session, values, statsValues) {
       values$dfTag %>% filter(docSelected),
       term = values$generalTerm,
       dim = input$w2vDim,
-      iter = input$w2vIter
+      iter = input$w2vIter,
+      type = if (is.null(input$w2vMethod)) "cbow" else input$w2vMethod
     )
     ## w2vMatrix() drops word2vec's "</s>" sentinel row, whose untrained vector
     ## dominated the per-dimension statistics and the PCA of this very tab
