@@ -14,6 +14,10 @@
     trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
     fewer than 5 documents are flagged.
 
+* Report: the exported Excel file starts with an Info sheet recording the
+  TALL version, the date, the corpus size, the language model and the
+  analysis term.
+
 * Document reader: clicking a document id in any table opens its full text
   (the original sentences, by paragraph); from Words in Context and the
   Aspect Sentiment detail the searched word is highlighted.
