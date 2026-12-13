@@ -1161,3 +1161,249 @@ abstractive_summary <- function(
 
 ### EXCEL REPORT FUNCTIONS ----
 
+
+## ASPECT SENTIMENT ----
+## Opinions linked to each noun by the dependency tree, within a sentence:
+## an opinion is an ADJ, VERB or NOUN of the polarity lexicon; its sign is the
+## lexicon's, flipped when a dependent negates it.
+
+aspectNegatorsBase <- c("not", "never", "no", "n't", "nor", "neither", "without")
+aspectOpinionPos <- c("ADJ", "VERB", "NOUN")
+
+## Multiword label of each row: a MULTIWORD head and the NGRAM_MERGED rows
+## that follow it in the sentence carry the compound; NA elsewhere.
+aspectMultiwordLabels <- function(dfTag, term = "lemma") {
+  lab <- rep(NA_character_, nrow(dfTag))
+  if (!"upos" %in% names(dfTag) || !any(dfTag$upos == "MULTIWORD")) {
+    return(lab)
+  }
+  key <- paste(dfTag$doc_id, dfTag$sentence_id)
+  cur <- NA_character_
+  for (i in seq_len(nrow(dfTag))) {
+    if (dfTag$upos[i] == "MULTIWORD") {
+      cur <- dfTag[[term]][i]
+      lab[i] <- cur
+    } else if (dfTag$upos[i] == "NGRAM_MERGED" && !is.na(cur) && i > 1 && key[i] == key[i - 1]) {
+      lab[i] <- cur
+    } else {
+      cur <- NA_character_
+    }
+  }
+  lab
+}
+
+## One row per (opinion, aspect token) link. `tree` is the dfTag read before
+## any multiword merge; `mw` its multiword labels; `polarity` a named vector
+## (lower-case term -> sign) without zeros.
+aspectLinks <- function(tree, polarity, negators = character(0), term = "lemma", mw = NULL) {
+  empty <- tibble::tibble(
+    doc_id = character(0), sentence_id = integer(0), sentence = character(0),
+    aspect = character(0), aspect_token = character(0), opinion = character(0),
+    opinion_token = character(0), polarity = numeric(0), negated = logical(0),
+    rule = character(0)
+  )
+  if (is.null(mw)) mw <- rep(NA_character_, nrow(tree))
+  tree$.mw <- mw
+  tree <- tree[grepl("^[0-9]+$", as.character(tree$token_id)), , drop = FALSE]
+  if (!all(c("head_token_id", "dep_rel") %in% names(tree)) || nrow(tree) == 0) {
+    return(empty)
+  }
+  if (!"feats" %in% names(tree)) tree$feats <- NA_character_
+  if (!"sentence" %in% names(tree)) tree$sentence <- NA_character_
+  negs <- unique(c(tolower(negators), aspectNegatorsBase))
+  tree$.term <- tolower(as.character(tree[[term]]))
+  tree$.pol <- ifelse(tree$upos %in% aspectOpinionPos, polarity[tree$.term], NA)
+  tree$.pol[!is.na(tree$.pol) & tree$.pol == 0] <- NA
+  tree$token_id <- as.character(tree$token_id)
+  tree$head_token_id <- as.character(tree$head_token_id)
+
+  key <- paste(tree$doc_id, tree$sentence_id, sep = "\r")
+  with_opinion <- unique(key[!is.na(tree$.pol)])
+  rows <- split(seq_len(nrow(tree)), key)[with_opinion]
+  subj <- c("nsubj", "nsubj:pass")
+
+  out <- lapply(rows, function(r) {
+    s <- tree[r, , drop = FALSE]
+    kids <- function(id, rels) which(s$head_token_id == id & s$dep_rel %in% rels)
+    at <- function(id) match(id, s$token_id)
+    links <- list() # per opinion row: data.frame(n = aspect row, rule, spread)
+    add <- function(lst, o, n, rule, spread) {
+      if (length(n) == 0) return(lst)
+      k <- as.character(o)
+      lst[[k]] <- rbind(lst[[k]], data.frame(n = n, rule = rule, spread = spread))
+      lst
+    }
+    ops <- which(!is.na(s$.pol))
+    for (o in ops) {
+      head <- at(s$head_token_id[o])
+      if (s$upos[o] == "ADJ" && s$dep_rel[o] == "amod" && !is.na(head)) {
+        links <- add(links, o, head, "amod", FALSE)
+      }
+      if (s$upos[o] %in% c("ADJ", "NOUN") && length(kids(s$token_id[o], "cop")) > 0) {
+        links <- add(links, o, kids(s$token_id[o], subj), "predicate", TRUE)
+      }
+      if (s$upos[o] == "ADJ" && s$dep_rel[o] == "xcomp" && !is.na(head)) {
+        tgt <- kids(s$token_id[head], "obj")
+        if (length(tgt) == 0) tgt <- kids(s$token_id[head], subj)
+        links <- add(links, o, tgt, "xcomp", TRUE)
+      }
+      if (s$upos[o] == "VERB") {
+        tgt <- kids(s$token_id[o], "obj")
+        if (length(tgt) == 0) tgt <- kids(s$token_id[o], subj)
+        links <- add(links, o, tgt, "verb", TRUE)
+      }
+    }
+    ## an opinion conjoined to a linked one inherits its aspects
+    for (o in ops) {
+      if (!is.null(links[[as.character(o)]]) || s$dep_rel[o] != "conj") next
+      first <- links[[as.character(at(s$head_token_id[o]))]]
+      if (!is.null(first) && nrow(first) > 0) {
+        links[[as.character(o)]] <- data.frame(n = first$n, rule = "conj", spread = first$spread)
+      }
+    }
+    ## a noun conjoined to a subject/object aspect shares its opinion
+    for (k in names(links)) {
+      l <- links[[k]]
+      extra <- do.call(rbind, lapply(which(l$spread), function(j) {
+        cc <- kids(s$token_id[l$n[j]], "conj")
+        if (length(cc) == 0) NULL else data.frame(n = cc, rule = "conj", spread = FALSE)
+      }))
+      if (!is.null(extra)) links[[k]] <- rbind(l, extra)
+    }
+
+    res <- lapply(names(links), function(k) {
+      o <- as.integer(k)
+      l <- links[[k]]
+      l <- l[s$upos[l$n] == "NOUN" & !duplicated(l$n), , drop = FALSE]
+      if (nrow(l) == 0) return(NULL)
+      ch <- kids(s$token_id[o], unique(s$dep_rel))
+      neg_rows <- ch[s$.term[ch] %in% negs | grepl("Polarity=Neg", s$feats[ch], fixed = TRUE)]
+      neg <- length(neg_rows) > 0
+      neg_word <- if (neg) {
+        w <- tolower(ifelse(is.na(s$lemma[neg_rows[1]]), s$token[neg_rows[1]], s$lemma[neg_rows[1]]))
+        if (w == "n't") "not" else w
+      }
+      name <- ifelse(is.na(s$.mw[l$n]), s$.term[l$n], tolower(s$.mw[l$n]))
+      tibble::tibble(
+        doc_id = s$doc_id[o],
+        sentence_id = as.integer(s$sentence_id[o]),
+        sentence = as.character(s$sentence[o]),
+        aspect = name,
+        aspect_token = s$token[l$n],
+        opinion = if (neg) paste(neg_word, s$.term[o]) else s$.term[o],
+        opinion_token = s$token[o],
+        polarity = if (neg) -s$.pol[o] else s$.pol[o],
+        negated = neg,
+        rule = l$rule
+      )
+    })
+    dplyr::bind_rows(res)
+  })
+  out <- dplyr::bind_rows(out)
+  if (nrow(out) == 0) empty else out
+}
+
+## The aspects (top n by number of opinions, plus the user's) and their
+## tables. `tree`/`mw` as in aspectLinks(), for the mentions.
+aspectSummary <- function(links, tree, mw = NULL, term = "lemma", n_aspects = 20, user_aspects = character(0)) {
+  user <- unique(tolower(trimws(user_aspects)))
+  user <- user[nzchar(user)]
+  counts <- links %>%
+    dplyr::count(aspect, name = "opinions") %>%
+    dplyr::arrange(-opinions, aspect)
+  chosen <- utils::head(counts$aspect, n_aspects)
+  chosen <- c(chosen, setdiff(intersect(user, counts$aspect), chosen))
+  missing <- setdiff(user, counts$aspect)
+  l <- links[links$aspect %in% chosen, , drop = FALSE]
+
+  if (is.null(mw)) mw <- rep(NA_character_, nrow(tree))
+  nouns <- tree$upos == "NOUN"
+  mentions <- tibble::tibble(
+    aspect = ifelse(is.na(mw[nouns]), tolower(tree[[term]][nouns]), tolower(mw[nouns])),
+    doc_id = tree$doc_id[nouns],
+    sentence_id = tree$sentence_id[nouns]
+  ) %>%
+    dplyr::filter(aspect %in% chosen) %>%
+    dplyr::distinct() %>%
+    dplyr::count(aspect, name = "mentions")
+
+  top_words <- function(sign) {
+    l %>%
+      dplyr::filter(sign * polarity > 0) %>%
+      dplyr::count(aspect, opinion) %>%
+      dplyr::arrange(aspect, -n, opinion) %>%
+      dplyr::group_by(aspect) %>%
+      dplyr::summarise(words = paste(utils::head(opinion, 5), collapse = ", "), .groups = "drop")
+  }
+
+  aspects <- l %>%
+    dplyr::group_by(aspect) %>%
+    dplyr::summarise(
+      documents = dplyr::n_distinct(doc_id),
+      opinions = dplyr::n(),
+      positive = sum(polarity > 0),
+      negative = sum(polarity < 0),
+      .groups = "drop"
+    ) %>%
+    dplyr::mutate(score = ifelse(positive + negative > 0, (positive - negative) / (positive + negative), NA_real_)) %>%
+    dplyr::left_join(mentions, by = "aspect") %>%
+    dplyr::left_join(dplyr::rename(top_words(1), top_positive = words), by = "aspect") %>%
+    dplyr::left_join(dplyr::rename(top_words(-1), top_negative = words), by = "aspect") %>%
+    dplyr::mutate(mentions = ifelse(is.na(mentions), 0L, mentions)) %>%
+    dplyr::select(aspect, mentions, documents, opinions, positive, negative, score, top_positive, top_negative) %>%
+    dplyr::arrange(-opinions, aspect)
+
+  pairs <- l %>%
+    dplyr::count(aspect, opinion, polarity) %>%
+    dplyr::arrange(aspect, -n, opinion)
+
+  occurrences <- l %>%
+    dplyr::select(doc_id, sentence_id, aspect, opinion, polarity, negated, rule, aspect_token, opinion_token, sentence) %>%
+    dplyr::arrange(doc_id, sentence_id)
+
+  doc_aspects <- l %>%
+    dplyr::group_by(doc_id, aspect) %>%
+    dplyr::summarise(positive = sum(polarity > 0), negative = sum(polarity < 0), .groups = "drop") %>%
+    dplyr::mutate(score = ifelse(positive + negative > 0, (positive - negative) / (positive + negative), NA_real_)) %>%
+    dplyr::arrange(doc_id, aspect)
+
+  list(aspects = aspects, pairs = pairs, occurrences = occurrences, doc_aspects = doc_aspects, missing = missing)
+}
+
+## The polarity lexicon of a language as a named vector, and its negators.
+aspectLexicon <- function(language = "english", lexicon_model = "huliu") {
+  lex <- tryCatch(loadSentimentLanguage(language), error = function(e) NULL)
+  if (is.null(lex) || !all(c("Word", "sentiment") %in% names(lex))) {
+    return(NULL)
+  }
+  negators <- attr(lex, "negators")
+  if (language == "english" && "lexicon" %in% names(lex)) {
+    lex <- lex[lex$lexicon == lexicon_model, , drop = FALSE]
+  }
+  w <- tolower(lex$Word)
+  keep <- !duplicated(w) & !is.na(lex$sentiment) & lex$sentiment != 0
+  list(polarity = stats::setNames(as.numeric(lex$sentiment[keep]), w[keep]), negators = negators)
+}
+
+## Aspect sentiment of the selected documents.
+aspectSentiment <- function(
+  dfTag,
+  language = "english",
+  lexicon_model = "huliu",
+  term = "lemma",
+  n_aspects = 20,
+  user_aspects = character(0)
+) {
+  lex <- aspectLexicon(language, lexicon_model)
+  if (is.null(lex)) {
+    stop("No sentiment lexicon is available for the language of the corpus.", call. = FALSE)
+  }
+  x <- dfTag %>% dplyr::filter(docSelected)
+  mw <- aspectMultiwordLabels(x, term)
+  tree <- withoutMultiwords(x)
+  links <- aspectLinks(tree, lex$polarity, lex$negators, term, mw)
+  if (nrow(links) == 0) {
+    stop("No opinion word of the lexicon is linked to a noun in this corpus.", call. = FALSE)
+  }
+  aspectSummary(links, tree, mw, term, n_aspects, user_aspects)
+}
