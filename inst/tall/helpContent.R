@@ -1385,6 +1385,10 @@ helpContent <- function() {
     </ul>
 
     <hr>
+    <h4><strong>Network Statistics</strong></h4>
+    <p>The tiles above the results describe the network shown, i.e. the links left after the pruning, without link weights (as in the community detection, so the modularity is the one the communities maximise): <strong>nodes</strong>, <strong>links</strong>, <strong>density</strong> (share of all possible links that are present), <strong>diameter</strong> and <strong>mean distance</strong> (longest and average shortest path between connected words), <strong>transitivity</strong> (share of connected triples that close into triangles), <strong>communities</strong> and <strong>modularity</strong>.</p>
+    <p>The Words table adds, for each word, its <strong>degree</strong> (number of links), <strong>betweenness</strong> (how many shortest paths between other words pass through it), <strong>closeness</strong> (normalised, within its connected component) and <strong>PageRank</strong>.</p>
+
     <h4><strong>Applications</strong></h4>
     <ul>
       <li><strong>Thematic mapping:</strong> identify research trends and conceptual structures in academic literature.</li>
@@ -1464,7 +1468,11 @@ helpContent <- function() {
 
   <hr>
 
-  <h4><strong>Features</strong></h4>
+  <h4><strong>Network Statistics</strong></h4>
+    <p>The tiles above the results describe the network shown, i.e. the links left after the pruning, without link weights (as in the community detection, so the modularity is the one the communities maximise): <strong>nodes</strong>, <strong>links</strong>, <strong>density</strong> (share of all possible links that are present), <strong>diameter</strong> and <strong>mean distance</strong> (longest and average shortest path between connected words), <strong>transitivity</strong> (share of connected triples that close into triangles), <strong>communities</strong> and <strong>modularity</strong>.</p>
+    <p>The Words table adds, for each word, its <strong>degree</strong> (number of links), <strong>betweenness</strong> (how many shortest paths between other words pass through it), <strong>closeness</strong> (normalised, within its connected component) and <strong>PageRank</strong>.</p>
+
+    <h4><strong>Features</strong></h4>
 
   <ul>
     <li>Generate a thematic map from any textual dataset that you have preprocessed and tokenized in TALL.</li>

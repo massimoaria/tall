@@ -1027,6 +1027,7 @@ wordsUI <- function() {
           style = style_opt
         )
       ),
+      fluidRow(column(12, uiOutput("w_networkCoocStats"))),
       fluidRow(
         tabsetPanel(
           type = "tabs",
@@ -1256,6 +1257,7 @@ wordsUI <- function() {
           style = style_opt
         )
       ),
+      fluidRow(column(12, uiOutput("w_networkTMStats"))),
       fluidRow(
         tabsetPanel(
           type = "tabs",
@@ -2392,8 +2394,11 @@ wordsServer <- function(input, output, session, values, statsValues) {
           "Group To" = 0
         )
       } else {
+        values$network$stats <- networkStats(values$network$nodes, values$network$edges)
         values$network$nodesData <- values$network$nodes %>%
-          select(label, value, group, color) %>%
+          select(id, label, value, group, color) %>%
+          left_join(values$network$stats$nodes, by = "id") %>%
+          select(-id) %>%
           rename(
             Word = label,
             Frequency = value,
@@ -2428,6 +2433,11 @@ wordsServer <- function(input, output, session, values, statsValues) {
     values$netVis
   })
 
+  output$w_networkCoocStats <- renderUI({
+    netFunction()
+    networkStatsTiles(values$network$stats)
+  })
+
   # gemini button for word network
   output$w_networkGeminiUI <- renderUI({
     values$gemini_model_parameters <- geminiParameterPrompt(
@@ -2447,7 +2457,9 @@ wordsServer <- function(input, output, session, values, statsValues) {
       pagelength = TRUE,
       left = NULL,
       right = NULL,
-      numeric = NULL,
+      numeric = which(names(values$network$nodesData) %in%
+        c("Betweenness", "Closeness", "PageRank")),
+      round = 4,
       dom = TRUE,
       filter = "top",
       col_to_remove = values$generalTerm
@@ -2484,6 +2496,7 @@ wordsServer <- function(input, output, session, values, statsValues) {
       Gem <- values$w_networkGemini %>% string_to_sentence_df()
       list_df <- list(
         Gem,
+        values$network$stats$graph,
         values$network$nodesData,
         values$network$edgesData
       )
@@ -2865,6 +2878,11 @@ wordsServer <- function(input, output, session, values, statsValues) {
     }
   )
 
+  output$w_networkTMStats <- renderUI({
+    TMFunction()
+    networkStatsTiles(values$TM$stats)
+  })
+
   output$w_networkTMMapPlot <- renderPlotly({
     TMFunction()
     values$TMmap
@@ -2919,7 +2937,8 @@ wordsServer <- function(input, output, session, values, statsValues) {
       pagelength = TRUE,
       left = NULL,
       right = NULL,
-      numeric = NULL,
+      numeric = which(names(df) %in% c("Betweenness", "Closeness", "PageRank")),
+      round = 4,
       dom = TRUE,
       filter = "top",
       col_to_remove = values$generalTerm,
@@ -2953,6 +2972,7 @@ wordsServer <- function(input, output, session, values, statsValues) {
       list_df <- list(
         Gem,
         values$TM$ClusterTable,
+        values$TM$stats$graph,
         values$TM$df_lab %>% select(-Cluster_Frequency)
       )
       res <- addDataScreenWb(list_df, wb = values$wb, sheetname = sheetname)
