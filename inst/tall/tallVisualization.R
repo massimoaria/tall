@@ -960,6 +960,11 @@ menuList <- function(menu) {
       "Sentiment",
       tabName = "ot_sentiment",
       icon = icon("chevron-right")
+    ),
+    menuSubItem(
+      "Keyness",
+      tabName = "ot_keyness",
+      icon = icon("chevron-right")
     )
   )
 

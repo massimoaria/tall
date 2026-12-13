@@ -508,3 +508,208 @@ overTimeEmotionPlot <- function(emotions, value = "Share") {
     ) %>%
     plotly::config(displaylogo = FALSE)
 }
+
+## Keyness over Time ----
+
+## Periods with fewer documents than this get a warning: their keyness
+## stands on very little text.
+overTimeThinDocs <- 5
+
+## Each period against the previous one, or against the rest of the corpus,
+## with the two-corpus keyness (no new statistic). The trajectory gives the
+## frequency per 1000 tokens of the periods' top keywords in every period,
+## which compares across periods; G2 does not, under "previous" each period
+## has a different baseline.
+overTimeKeyness <- function(
+  dfTag,
+  axis,
+  mode = c("previous", "rest"),
+  N = 1000,
+  min.char = 3,
+  upos_list = keynessTwoCorpusUpos,
+  term = "lemma",
+  correction = c("bonferroni", "classic"),
+  top_n = 10
+) {
+  mode <- match.arg(mode)
+  correction <- match.arg(correction)
+  x <- overTimeRows(dfTag, axis)
+  P <- levels(axis$docs$period)
+  in_upos <- x$upos %in% upos_list
+
+  comparisons <- list()
+  for (i in seq_along(P)) {
+    if (mode == "previous" && i == 1) {
+      next
+    }
+    target <- x$.period == P[i]
+    other <- if (mode == "previous") x$.period == P[i - 1] else !target
+    if (!any(target & in_upos) || !any(other & in_upos)) {
+      next
+    }
+    y <- x[target | other, , drop = FALSE]
+    y$keyness_group <- ifelse(y$.period == P[i], 1, 2)
+    ## fisher.test() rounds the rescaled counts of the comparison and
+    ## warns about it, as in the Keyness
+    res <- tryCatch(
+      suppressWarnings(suppressMessages(tall_keyness_analysis(
+        y,
+        approach = "two_corpus",
+        N = N,
+        min.char = min.char,
+        upos_list = upos_list,
+        term = term,
+        correction = correction
+      )))$results,
+      error = function(e) NULL
+    )
+    if (is.null(res) || nrow(res) == 0) {
+      next
+    }
+    comparisons[[P[i]]] <- tibble::tibble(
+      Period = P[i],
+      `Compared with` = if (mode == "previous") P[i - 1] else "rest of corpus",
+      res
+    )
+  }
+
+  keyness <- dplyr::bind_rows(comparisons)
+  compared <- if (mode == "previous") P[-1] else P
+  shape <- tibble::tibble(
+    Period = compared,
+    `Compared with` = if (mode == "previous") P[-length(P)] else rep("rest of corpus", length(compared)),
+    Documents = axis$periods$Documents[match(compared, axis$periods$Period)],
+    Tokens = as.integer(vapply(compared, function(p) sum(x$.period == p & in_upos), numeric(1))),
+    Keywords = as.integer(vapply(compared, function(p) {
+      if (nrow(keyness) == 0) 0 else sum(keyness$Period == p & keyness$type == "type")
+    }, numeric(1))),
+    `Anti-keywords` = as.integer(vapply(compared, function(p) {
+      if (nrow(keyness) == 0) 0 else sum(keyness$Period == p & keyness$type == "antitype")
+    }, numeric(1)))
+  )
+
+  ## followed terms: each period's top keywords, in order of appearance
+  focus <- if (nrow(keyness) == 0) {
+    character(0)
+  } else {
+    keyness %>%
+      dplyr::filter(type == "type") %>%
+      dplyr::group_by(Period) %>%
+      dplyr::slice_max(G2, n = top_n, with_ties = FALSE) %>%
+      dplyr::ungroup() %>%
+      dplyr::arrange(factor(Period, levels = P), -G2) %>%
+      dplyr::pull(token) %>%
+      unique()
+  }
+
+  universe <- x[in_upos, , drop = FALSE]
+  universe$.term <- tolower(universe[[term]])
+  period_tokens <- table(factor(universe$.period, levels = P))
+  counts <- universe[universe$.term %in% focus, , drop = FALSE] %>%
+    dplyr::count(Period = factor(.period, levels = P), token = .term, name = "Occurrences")
+  trajectory <- tidyr::expand_grid(
+    Period = factor(P, levels = P),
+    token = focus
+  ) %>%
+    dplyr::left_join(counts, by = c("Period", "token")) %>%
+    dplyr::mutate(
+      Occurrences = ifelse(is.na(Occurrences), 0L, Occurrences),
+      `Frequency per 1000` = ifelse(
+        as.numeric(period_tokens[as.character(Period)]) > 0,
+        1000 * Occurrences / as.numeric(period_tokens[as.character(Period)]),
+        0
+      )
+    ) %>%
+    dplyr::select(Period, token, `Frequency per 1000`, Occurrences)
+
+  if (nrow(keyness) > 0) {
+    keyness$Period <- factor(keyness$Period, levels = P)
+  }
+  shape$Period <- factor(shape$Period, levels = P)
+
+  list(
+    keyness = keyness,
+    trajectory = trajectory,
+    shape = shape,
+    focus = focus,
+    mode = mode,
+    correction = correction,
+    first_period = if (mode == "previous") P[1] else NULL,
+    thin = as.character(shape$Period[shape$Documents < overTimeThinDocs])
+  )
+}
+
+## Terms ranked by their highest G2 anywhere on the axis.
+overTimePeakTerms <- function(keyness, focus, n) {
+  if (length(focus) == 0) {
+    return(character(0))
+  }
+  peak <- keyness %>%
+    dplyr::filter(token %in% focus) %>%
+    dplyr::group_by(token) %>%
+    dplyr::summarise(peak = max(G2), .groups = "drop") %>%
+    dplyr::arrange(-peak)
+  utils::head(peak$token, n)
+}
+
+overTimeTrajectoryPlot <- function(res, n_words = 10) {
+  terms <- overTimePeakTerms(res$keyness, res$focus, n_words)
+  d <- res$trajectory[res$trajectory$token %in% terms, ]
+  cols <- grDevices::hcl.colors(max(length(terms), 1), palette = "Dark 3")
+  p <- plotly::plot_ly()
+  for (k in seq_along(terms)) {
+    dk <- d[d$token == terms[k], ]
+    p <- p %>%
+      plotly::add_bars(
+        x = dk$Period, y = dk$`Frequency per 1000`, name = terms[k],
+        marker = list(color = cols[k]),
+        customdata = dk$Occurrences,
+        hovertemplate = paste0(terms[k], ": %{y:.2f} per 1000 (%{customdata})<extra></extra>")
+      )
+  }
+  p %>%
+    plotly::layout(
+      barmode = "stack",
+      title = list(
+        text = "<b>Keyword trajectories</b><br><sup>frequency per 1000 tokens: comparable across periods, which G² is not</sup>",
+        x = 0.02
+      ),
+      xaxis = list(title = "Period", type = "category"),
+      yaxis = list(title = "Frequency per 1000 tokens"),
+      plot_bgcolor = "white",
+      margin = list(t = 70)
+    ) %>%
+    plotly::config(displaylogo = FALSE)
+}
+
+overTimeKeynessHeatmap <- function(res, top_n = 10) {
+  terms <- utils::head(res$focus, top_n * 6)
+  periods <- levels(res$shape$Period)[levels(res$shape$Period) %in% as.character(res$shape$Period)]
+  m <- matrix(0, nrow = length(terms), ncol = length(periods), dimnames = list(terms, periods))
+  k <- res$keyness[res$keyness$token %in% terms, ]
+  if (nrow(k) > 0) {
+    m[cbind(match(k$token, terms), match(as.character(k$Period), periods))] <- k$G2
+  }
+  lim <- max(abs(m), 1)
+  plotly::plot_ly(
+    x = periods,
+    y = terms,
+    z = m,
+    type = "heatmap",
+    zmin = -lim,
+    zmax = lim,
+    colorscale = list(c(0, "#B2182B"), c(0.5, "#F7F7F7"), c(1, "#2166AC")),
+    colorbar = list(title = "G²"),
+    hovertemplate = "%{y}<br>%{x}: G² %{z:.1f}<extra></extra>"
+  ) %>%
+    plotly::layout(
+      title = list(
+        text = "<b>Keyness by period (G²)</b><br><sup>blue = keyword, red = anti-keyword of the period</sup>",
+        x = 0.02
+      ),
+      xaxis = list(title = "Period", type = "category"),
+      yaxis = list(title = "", autorange = "reversed", type = "category"),
+      margin = list(t = 70)
+    ) %>%
+    plotly::config(displaylogo = FALSE)
+}

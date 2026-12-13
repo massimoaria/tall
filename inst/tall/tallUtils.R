@@ -661,6 +661,11 @@ To ensure the functionality of Biblioshiny,
   values$keynessGroup2 <- NULL
   values$keynessGroupsApplied <- FALSE
 
+  # Over Time results
+  values$otVocab <- NULL
+  values$otSent <- NULL
+  values$otKey <- NULL
+
   return(values)
 }
 
