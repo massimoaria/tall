@@ -65,3 +65,14 @@ test_that("documents get a fuzzy membership to the themes", {
   purity <- mean(tapply(dc$Cluster_1, grp, function(v) max(table(v)) / length(v)))
   expect_gt(purity, 0.8)
 })
+
+test_that("a link-weight curve without a break prunes nothing instead of failing", {
+  skip_if_not_installed("strucchange")
+  env <- app_env("tallVisualization.R")
+  for (f in c("tallUtils.R", "tallOverview.R", "tallNetwork.R", "tallOverTime.R")) app_source(env, f)
+  # breakpoints() finds no break (NA): seen on Linux for some corpora
+  local_mocked_bindings(breakpoints = function(...) list(breakpoints = NA), .package = "strucchange")
+  tm <- env$tallThematicmap(tm_corpus(), n = 36)
+  expect_true(nrow(tm$net$nodes) > 0)
+  expect_true(nrow(tm$net$edges) > 0)
+})
