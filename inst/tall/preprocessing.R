@@ -2391,7 +2391,7 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         text = paste(
           "Synonyms replacement completed!",
           "Modified column:",
-          paste0(input$synonymsTermType, "."),
+          paste0(values$generalTerm, "."),
           "PoS tags (upos) have been updated for replaced terms."
         ),
         type = "success",
