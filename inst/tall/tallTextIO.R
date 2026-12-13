@@ -910,7 +910,8 @@ rebuild_documents <- function(df) {
 
 ### SPLIT TEXT INTO SUB-DOCS
 splitDoc <- function(df, word) {
-  if (nchar(word) <= 3) {
+  # Same rule as the Split Text button: at least 3 characters
+  if (nchar(word) < 3) {
     return(df)
   }
 
