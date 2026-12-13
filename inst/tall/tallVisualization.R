@@ -389,7 +389,10 @@ tallThematicmap <- function(
     ) %>%
     select(-value)
 
+  stats <- networkStats(nodes, net$edges)
+
   df_lab <- nodes %>%
+    left_join(stats$nodes, by = "id") %>%
     rename(
       Words = label,
       Occurrences = value,
@@ -409,10 +412,14 @@ tallThematicmap <- function(
       "Cluster",
       "Color",
       "Cluster_Label",
-      "Cluster_Frequency"
+      "Cluster_Frequency",
+      "Degree",
+      "Betweenness",
+      "Closeness",
+      "PageRank"
     )
 
-  return(list(net = net, df = df, df_lab = df_lab))
+  return(list(net = net, df = df, df_lab = df_lab, stats = stats))
 }
 
 plotTM <- function(df, size = 0.5, gemini = FALSE) {
