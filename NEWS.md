@@ -1,10 +1,11 @@
 # tall (development version)
 
-* Keyness: **new option "Significance Correction".** The default, "TALL
-  classic", is the correction of earlier versions, which divides p by the
-  number of terms and is therefore more permissive than the raw p (most of the
-  terms it marks as significant have a raw p above .05). "Bonferroni"
-  multiplies p by the number of terms and keeps far fewer. G2, the other
+* Keyness: **significance is now Bonferroni-corrected by default, so far
+  fewer terms are kept.** Earlier versions divided p by the number of terms
+  instead of multiplying it, which is more permissive than the raw p (most of
+  the terms marked as significant had a raw p above .05). The new option
+  "Significance Correction" offers "Bonferroni" (the default) and "TALL
+  classic", the old behaviour, to reproduce earlier results. G2, the other
   measures and the ranking do not change.
 
 * Bug fix (Keyness): PMI was computed as log2(p(x,y) / p(x) * p(y)); it is now

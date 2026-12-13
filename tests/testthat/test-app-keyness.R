@@ -61,3 +61,12 @@ test_that("the bar plot draws each term once when there are fewer than 2N", {
   p2 <- env$plot_tall_keyness(tb, measure = "G2", N = 2)
   expect_equal(as.character(p2$plot_ggplot_bar$data$token), c("a", "b", "d", "e"))
 })
+
+test_that("Bonferroni is the default correction", {
+  env <- app_env("keyness.R")
+  res <- suppressMessages(env$tall_keyness_analysis(
+    keyness_df(), approach = "two_corpus", N = 100, min.char = 1,
+    upos_list = "NOUN", term = "token"
+  ))
+  expect_equal(res$correction, "bonferroni")
+})

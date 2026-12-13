@@ -1059,8 +1059,8 @@ helpContent <- function() {
     <h4><em>Sig_corrected (Statistical Significance)</em></h4>
     <p>The <strong>corrected significance level</strong> tells you whether the keyness difference is still statistically significant after <strong>correction for the number of terms tested</strong>. The thresholds are p < .001, p < .01, and p < .05, and terms that reach none of them are not shown. The <strong>Significance Correction</strong> option sets how p is corrected:</p>
     <ul>
-      <li><strong>TALL classic (p / n)</strong>, the default and the behaviour of earlier versions: p is divided by the number of terms n. This is more permissive than the raw p, so many terms are kept.</li>
-      <li><strong>Bonferroni (p × n)</strong>: p is multiplied by n (capped at 1). This is conservative and keeps far fewer terms.</li>
+      <li><strong>Bonferroni (p × n)</strong>, the default: p is multiplied by n (capped at 1). This is conservative and keeps far fewer terms.</li>
+      <li><strong>TALL classic (p / n)</strong>, the behaviour of earlier versions: p is divided by the number of terms n. This is more permissive than the raw p, so many terms are kept.</li>
     </ul>
     <p>The correction changes only which terms are kept and their stars: G2, the other measures and the ranking stay the same.</p>
 

@@ -113,15 +113,15 @@ keynessUI <- function() {
                   inputId = "keyness_correction",
                   label = "Significance Correction:",
                   choices = c(
-                    "TALL classic (p / n)" = "classic",
-                    "Bonferroni (p \u00d7 n)" = "bonferroni"
+                    "Bonferroni (p \u00d7 n)" = "bonferroni",
+                    "TALL classic (p / n)" = "classic"
                   ),
-                  selected = "classic"
+                  selected = "bonferroni"
                 ),
                 helpText(
                   "Only which terms are kept, and their stars, change: G2 and the ranking do not. ",
-                  "'TALL classic' divides p by the number of terms, as earlier versions did; ",
-                  "Bonferroni multiplies it and keeps far fewer terms."
+                  "Bonferroni multiplies p by the number of terms; ",
+                  "'TALL classic' divides it, as earlier versions did, and keeps far more terms."
                 )
                 # ,
                 # checkboxGroupInput(
@@ -465,7 +465,7 @@ keynessServer <- function(input, output, session, values) {
             values$generalTerm
           ),
           correction = if (is.null(input$keyness_correction)) {
-            "classic"
+            "bonferroni"
           } else {
             input$keyness_correction
           }
@@ -796,7 +796,7 @@ tall_keyness_analysis <- function(
   min.char = 3,
   upos_list = c("NOUN", "VERB"),
   term = "token",
-  correction = c("classic", "bonferroni")
+  correction = c("bonferroni", "classic")
 ) {
   # Match the approach argument
   approach <- match.arg(approach)
