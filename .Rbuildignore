@@ -20,3 +20,4 @@ inst/bbc$
 ^openalex_
 ^tasks(/|$)
 ^HANDOFF\.md$
+^\.github$
