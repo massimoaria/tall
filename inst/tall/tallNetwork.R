@@ -1056,7 +1056,11 @@ network <- function(
     y <- quantile(edges$value, seq(1, 0, -0.01), na.rm = T)
     x <- 1:length(y)
     res <- strucchange::breakpoints(y ~ x)
-    tailEdges <- y[res$breakpoints[1]]
+    ## No break in the curve of the link weights (breakpoints() gives NA,
+    ## and y[NA] would be a vector of NAs): there is no natural cut, so no
+    ## link is pruned
+    bp <- res$breakpoints[1]
+    tailEdges <- if (is.na(bp)) -Inf else y[bp]
   } else {
     minEdges <- as.numeric(gsub("%", "", minEdges))
     tailEdges <- quantile(edges$value, 1 - (minEdges / 100), na.rm = T)
