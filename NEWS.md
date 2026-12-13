@@ -1,5 +1,22 @@
 # tall (development version)
 
+* New: **Analysis > Over Time**, three analyses along the Time variable of
+  Feature Roles.
+  - The periods are those of the date aggregation, or the values of a numeric
+    variable; beyond 30 values (or when a number of periods is set) the values
+    are cut into contiguous periods holding similar numbers of documents.
+  - **Vocabulary over Time**: the Overview statistics computed on each
+    period.
+  - **Sentiment over Time**: mean or median polarity, polarity classes and
+    the mix of the NRC emotions per period.
+  - **Keyness over Time**: each period against the previous one or the rest
+    of the corpus (two-corpus keyness, Bonferroni by default), with keyword
+    trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
+    fewer than 5 documents are flagged.
+
+* Feature Roles: a year or a date imported as text (every Excel column is
+  imported as text) can now be assigned to the Time role.
+
 * Correspondence Analysis: **the axis percentages and the inertia table now
   show the classic explained inertia** (eigenvalue = squared singular value,
   over the total inertia). Earlier versions applied Benzécri's correction, an

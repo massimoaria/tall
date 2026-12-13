@@ -2125,6 +2125,28 @@ helpContent <- function() {
 
       </body>"
 
+
+  overtime <- "<body>
+    <h3>Over Time</h3>
+    <p>The <strong>Over Time</strong> analyses follow the corpus along the <strong>Time variable</strong> assigned in <em>Features &gt; Feature Roles</em>: a date, or a numeric column such as a year. A year or a date imported from Excel as text is recognised too.</p>
+
+    <h4>The periods</h4>
+    <ul>
+      <li>With a <strong>date</strong>, the periods are those of the aggregation chosen in Feature Roles (day, week, month, quarter or year).</li>
+      <li>With a <strong>number</strong>, each value is a period while there are at most 30 values. Beyond that, or when you set <em>Periods</em> to a number, the values are cut into that many <strong>contiguous periods holding similar numbers of documents</strong> (10 by default), labelled first&ndash;last value.</li>
+      <li>Only the documents selected in <em>Filter</em> are used. Documents without a time value are left out, and the line above the results says how many.</li>
+    </ul>
+
+    <h4>Vocabulary over Time</h4>
+    <p>The statistics of the <em>Overview</em> (tokens, types, TTR, hapax, Guiraud, lexical density, Gini, Yule's K, ...) computed on each period's own documents. TTR, Hapax and Guiraud fall as a text grows: read them against Tokens before calling a change in them a change in the corpus.</p>
+
+    <h4>Sentiment over Time</h4>
+    <p>The <em>Polarity Detection</em> scores of each document, averaged (mean or median) per period, the share of documents in each polarity class, and the mix of the eight NRC emotions within each period. Each document's score is squashed into (-1, 1), so long documents saturate: read a change as more positive documents rather than as stronger feeling. Languages without an emotion lexicon still get the polarity.</p>
+
+    <h4>Keyness over Time</h4>
+    <p>Each period is compared, with the <em>Two Corpus</em> keyness, either with the <strong>previous period</strong> (what entered the discourse; the first period has nothing to compare with) or with the <strong>rest of the corpus</strong>. The trajectory plots the frequency per 1000 tokens of the main keywords, which is comparable across periods while G&sup2; is not; the heatmap shows G&sup2; per period, positive for keywords and negative for anti-keywords. Periods with fewer than 5 documents are flagged: their keyness rests on very little text.</p>
+      </body>"
+
   return(list(
     importmenu = importmenu,
     split = split,
@@ -2153,6 +2175,7 @@ helpContent <- function() {
     svo = svo,
     polaritydetection = polaritydetection,
     emotionanalysis = emotionanalysis,
-    summarization = summarization
+    summarization = summarization,
+    overtime = overtime
   ))
 }

@@ -947,6 +947,27 @@ menuList <- function(menu) {
     )
   )
 
+  overtime_menu <- menuItem(
+    "Over Time",
+    tabName = "overtime",
+    icon = icon("clock-rotate-left"),
+    menuSubItem(
+      "Vocabulary",
+      tabName = "ot_vocabulary",
+      icon = icon("chevron-right")
+    ),
+    menuSubItem(
+      "Sentiment",
+      tabName = "ot_sentiment",
+      icon = icon("chevron-right")
+    ),
+    menuSubItem(
+      "Keyness",
+      tabName = "ot_keyness",
+      icon = icon("chevron-right")
+    )
+  )
+
   features_menu <- list(
     menuItem(
       "Filter",
@@ -1019,6 +1040,7 @@ menuList <- function(menu) {
         kwic_menu,
         word_menu,
         document_menu,
+        overtime_menu,
         tags$div(style = "margin-top: 20px;"),
         menuItem("Report", tabName = "report", icon = icon("list-alt")),
         setting_menu
@@ -1039,6 +1061,7 @@ menuList <- function(menu) {
         kwic_menu,
         word_menu,
         document_menu,
+        overtime_menu,
         tags$div(style = "margin-top: 20px;"),
         menuItem("Report", tabName = "report", icon = icon("list-alt")),
         setting_menu

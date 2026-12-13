@@ -409,12 +409,10 @@ featureRolesServer <- function(input, output, session, values) {
     req(values$dfTag)
     all_cols <- availableColumns()
 
-    # Filter for numeric or date types
-    time_cols <- sapply(all_cols, function(col) {
-      col_data <- values$dfTag[[col]]
-      is.numeric(col_data) ||
-        inherits(col_data, c("Date", "POSIXct", "POSIXlt"))
-    })
+    # Numeric or date columns, also when imported as text (Excel)
+    time_cols <- vapply(all_cols, function(col) {
+      !is.null(timeValues(values$dfTag[[col]]))
+    }, logical(1))
 
     all_cols[time_cols]
   })
@@ -451,9 +449,9 @@ featureRolesServer <- function(input, output, session, values) {
   # Time Aggregation Selection UI (only for Date variables)
   output$timeAggregationSelect <- renderUI({
     req(input$timeVarInput, input$timeVarInput != "")
-    col_data <- values$dfTag[[input$timeVarInput]]
+    col_data <- timeValues(values$dfTag[[input$timeVarInput]])
 
-    if (inherits(col_data, c("Date", "POSIXct", "POSIXlt"))) {
+    if (isDateTime(col_data)) {
       selectInput(
         inputId = "timeAggregation",
         label = "Aggregate by:",
@@ -625,21 +623,6 @@ featureRolesServer <- function(input, output, session, values) {
     }
   })
 
-  # Helper: aggregate date variable by selected period
-  aggregateTimeVar <- function(date_values, aggregation) {
-    switch(
-      aggregation,
-      ## as.character() on a POSIXct keeps the clock time, so "Day" produced
-      ## one period per second instead of one per day
-      "day" = format(date_values, "%Y-%m-%d"),
-      "week" = format(date_values, "%Y-W%V"),
-      "month" = format(date_values, "%Y-%m"),
-      "quarter" = paste0(format(date_values, "%Y"), "-", quarters(date_values)),
-      "year" = format(date_values, "%Y"),
-      as.character(date_values)
-    )
-  }
-
   # Preview Time Variable - IMPROVED LAYOUT
   observeEvent(input$previewTimeVar, {
     req(input$timeVarInput, input$timeVarInput != "")
@@ -654,9 +637,9 @@ featureRolesServer <- function(input, output, session, values) {
         .groups = "drop"
       )
 
-    var_data <- doc_level_data$var_value
+    var_data <- timeValues(doc_level_data$var_value)
     total_docs <- nrow(doc_level_data)
-    is_date <- inherits(var_data, c("Date", "POSIXct", "POSIXlt"))
+    is_date <- isDateTime(var_data)
 
     if (is_date) {
       # Date variable: show aggregated distribution
@@ -1144,8 +1127,8 @@ featureRolesServer <- function(input, output, session, values) {
     # Apply Time Variable
     if (!is.null(input$timeVarInput) && input$timeVarInput != "") {
       values$timeVariable <- input$timeVarInput
-      col_data <- values$dfTag[[input$timeVarInput]]
-      is_date <- inherits(col_data, c("Date", "POSIXct", "POSIXlt"))
+      col_data <- timeValues(values$dfTag[[input$timeVarInput]])
+      is_date <- isDateTime(col_data)
 
       if (is_date && !is.null(input$timeAggregation)) {
         values$timeAggregation <- input$timeAggregation
