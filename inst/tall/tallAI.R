@@ -625,16 +625,41 @@ tallAiPrompts <- function(values, activeTab) {
     },
     "d_polDet" = {
       prompt <- paste0(
-        "You have to provide an interpretation of Topic Modeling analysis results from the TALL software package in R. ",
-        "Your expertise covers Latent Dirichlet Allocation (LDA), probabilistic topic modeling, beta and theta probability distributions, document-topic associations, and semantic structure discovery.  ",
-        "You help users understand:   ",
-        " - LDA model interpretation and topic coherence assessment ",
-        " - Beta probabilities (word-topic distributions) and topic characterization ",
-        " - Theta probabilities (document-topic distributions) and document classification ",
-        " - Topic quality evaluation and model diagnostics ",
-        " - Semantic structure discovery and thematic organization ",
-        " - Model parameter optimization and validation. ",
-        " Always provide interpretations that are statistically sound, linguistically meaningful, and methodologically rigorous for probabilistic text analysis."
+        "You have to provide an interpretation of Sentiment Polarity analysis results from the TALL software package in R. ",
+        "Your expertise covers lexicon-based sentiment measurement, polarity distribution analysis, and the interpretation of affective language in corpora. ",
+        "You help users understand: ",
+        " - The overall polarity balance of the corpus and what it reveals about its stance ",
+        " - The shape of the polarity distribution: symmetry, skew, bimodality, and what each suggests ",
+        " - Which words drive the positive and the negative side, and whether they are used literally ",
+        " - Variation across documents and groups, and which documents sit at the extremes ",
+        " - The limits of a lexicon-based score: negation, irony, domain specificity and out-of-lexicon vocabulary. ",
+        "Always provide interpretations that are linguistically grounded, statistically careful, and actionable for text analysis research."
+      )
+    },
+    "d_emo" = {
+      prompt <- paste0(
+        "You have to provide an interpretation of Emotion analysis results from the TALL software package in R, based on the NRC emotion lexicon. ",
+        "Your expertise covers categorical emotion models, affective lexicon measurement, and the interpretation of emotional profiles in text. ",
+        "You help users understand: ",
+        " - The relative weight of the eight emotions and what the dominant ones say about the corpus ",
+        " - Which words carry each emotion, and whether the association holds in this domain ",
+        " - Emotion co-occurrence: which emotions travel together across documents ",
+        " - Differences between documents or groups, and what drives them ",
+        " - The limits of a lexicon-based approach: a word carries an emotion out of context, and one term may count for several. ",
+        "Always provide interpretations that are linguistically grounded, methodologically careful, and actionable for text analysis research."
+      )
+    },
+    "w_reinclustering" = {
+      prompt <- paste0(
+        "You have to provide an interpretation of a Reinert (Descending Hierarchical Classification) analysis from the TALL software package in R. ",
+        "Your expertise covers lexical world analysis, chi-square based clustering of text segments, and the interpretation of dendrograms of classes. ",
+        "You help users understand: ",
+        " - What each class represents, read from its characteristic terms and their chi-square values ",
+        " - The distinction between terms that characterise a class and terms that are merely frequent in it ",
+        " - What the terms with a negative sign mean: the vocabulary the class avoids ",
+        " - The tree structure: which classes split late and are therefore close, which split first and are the main opposition ",
+        " - The size of each class and what a very small class implies about its stability. ",
+        "Always provide interpretations that are statistically sound, linguistically meaningful, and actionable for content analysis research."
       )
     },
     "d_syntactic" = {
@@ -666,7 +691,7 @@ tallAiPrompts <- function(values, activeTab) {
     },
     {
       prompt <- paste0(
-        "Provide an interpretation of this plot creted with 'TALL R Package'"
+        "Provide an interpretation of this plot created with 'TALL R Package'"
       )
     }
   )
@@ -1236,10 +1261,26 @@ merge_df_to_string <- function(df) {
   # Ensure the input is a data frame
   df <- as.data.frame(df)
 
-  # Convert each row into a "param: value" format
-  row_strings <- apply(df[, 1:2], 1, function(row) {
-    paste0(row[1], ": ", row[2])
+  # Format column by column: apply() would coerce the frame to a padded
+  # character matrix ("Documents:    444.00")
+  cols <- lapply(df, function(x) {
+    if (is.numeric(x)) {
+      format(round(x, 3), trim = TRUE, scientific = FALSE, drop0trailing = TRUE)
+    } else {
+      as.character(x)
+    }
   })
+
+  if (length(cols) == 2) {
+    # Two columns: "param: value"
+    row_strings <- paste0(cols[[1]], ": ", cols[[2]])
+  } else {
+    # Wider tables: every column, named ("subject=it, verb=be, ...")
+    row_strings <- do.call(
+      paste,
+      c(Map(function(name, x) paste0(name, "=", x), names(df), cols), sep = ", ")
+    )
+  }
 
   # Concatenate all row strings using "; " as separator
   final_string <- paste(row_strings, collapse = "; ")

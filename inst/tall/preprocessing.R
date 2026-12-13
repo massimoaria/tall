@@ -1500,7 +1500,7 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         values$language,
         values$treebank,
         values$menu,
-        "Custom Term Lists",
+        "Tokenization & PoS Tagging",
         file_path,
         values$generalTerm,
         values$corpus_description,
@@ -1987,7 +1987,7 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         values$language,
         values$treebank,
         values$menu,
-        "POS Tag Selection",
+        "Special Entities",
         file_path,
         values$generalTerm,
         values$corpus_description,
@@ -2391,7 +2391,7 @@ preprocessingServer <- function(input, output, session, values, statsValues) {
         text = paste(
           "Synonyms replacement completed!",
           "Modified column:",
-          paste0(input$synonymsTermType, "."),
+          paste0(values$generalTerm, "."),
           "PoS tags (upos) have been updated for replaced terms."
         ),
         type = "success",

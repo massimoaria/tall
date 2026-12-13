@@ -325,6 +325,19 @@ short2long <- function(df, myC) {
 }
 
 
+## Custom PoS list read back from a .tall file. Before 2210640 the save from
+## Multi-Word Creation wrote the RAKE table (Multi-Words, Freq, Length,
+## method) into this slot. Its second column is entirely numeric, which a
+## PoS-tag column never is: such a slot is dropped instead of being shown as
+## terms and tags.
+checkCustomLists <- function(x) {
+  if (is.data.frame(x) && ncol(x) >= 2 && nrow(x) > 0 && is.numeric(x[[2]])) {
+    return(NULL)
+  }
+  x
+}
+
+
 ## Labels sheets Report
 
 dfLabel <- function() {
@@ -348,6 +361,8 @@ dfLabel <- function() {
     "SyntacticComplexity",
     "SVOTriplets",
     "PolarityDetection",
+    "EmotionAnalysis",
+    "Clustering",
     "AbstractiveSummarization",
     "ExtractiveSummarization"
   )
@@ -372,6 +387,8 @@ dfLabel <- function() {
     "Syntactic Complexity",
     "SVO Triplets",
     "Polarity Detection",
+    "Emotion Analysis",
+    "Word Clustering",
     "Abstractive Summarization",
     "Extractive Summarization"
   )

@@ -1163,8 +1163,6 @@ overviewServer <- function(input, output, session, values, statsValues) {
         sep = ""
       )
       file_path <- destFolder(file, values$wdTall)
-      g = values$wFreq
-      save(g, file = "progaggplot.rdata")
       values$wFreqGgplot <- freqGgplot(
         values$wFreq,
         x = 2,

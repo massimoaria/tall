@@ -33,6 +33,10 @@ utils::globalVariables(c(
 #' @param min_split_members minimum number of segment in a cluster
 #' @param cc_test contingency coefficient value for feature selection
 #' @param tsj minimum frequency value for feature selection
+#' @param min_uc_terms segments with fewer distinct terms than this are left
+#'   unclassified (0, the default, keeps every non-empty segment). On short
+#'   documents a few segments of rare words can otherwise dominate the
+#'   clustering; 10 is a reasonable value there.
 #'
 #' @details
 #' See the references for original articles on the method.
@@ -75,7 +79,8 @@ reinert <- function(
   min_segment_size = 3,
   min_split_members = 5,
   cc_test = 0.3,
-  tsj = 3
+  tsj = 3,
+  min_uc_terms = 0
 ) {
   if (min_split_members < 3) {
     warning("min_split_members has been set to 3, its smallest possible value.")
@@ -167,8 +172,11 @@ reinert <- function(
   ## Remove low frequency terms
   dtm <- as.matrix(dtmOriginal)
 
-  ## Remove empty strings to avoid subcript out of bounds errors
-  ind <- rowSums(dtm) > 0
+  ## Remove empty strings to avoid subcript out of bounds errors.
+  ## min_uc_terms also leaves out segments with fewer distinct terms: a segment
+  ## of two or three rare words has an extreme profile and dominates both the
+  ## CA ordering and the chi2 of every cut (0 = keep every non-empty segment)
+  ind <- rowSums(dtm) >= max(min_uc_terms, 1)
   dtm <- dtm[ind, ]
 
   message("  Clustering...")
@@ -186,6 +194,15 @@ reinert <- function(
     names(nrows) <- 1:length(nrows)
     # nrows <- lapply(nrows, function(x) if (is.null(x)) 0 else x)
     # biggest_group <- which.max(nrows)
+    if (length(exclusion_list) >= length(nrows)) {
+      message(
+        "! No group can be split any further. Stopping after iteration ",
+        i,
+        "."
+      )
+      k <- i
+      break
+    }
     if (length(exclusion_list) > 0) {
       biggest_group <- as.numeric(names(which.max(nrows[-exclusion_list])))
     } else {
@@ -217,6 +234,24 @@ reinert <- function(
     tab <- tab[rowSums(tab) > 0, colSums(tab) > 0]
 
     clusters <- cluster_tab(tab, cc_test = cc_test, tsj = tsj)
+    ## The unconstrained cut left a child with a single row or column, and
+    ## excluding this group would exclude every group, i.e. end the run with no
+    ## further cluster (on short documents: no cluster at all). Only there,
+    ## retry with cuts and moves keeping >= min_split_members rows a side, so
+    ## any run that completed before is unchanged.
+    if (
+      !("matrix" %in% class(clusters$tabs[[1]]) &
+        "matrix" %in% class(clusters$tabs[[2]])) &&
+        length(exclusion_list) + 1 >= length(nrows) &&
+        nrow(tab) >= 2 * min_split_members
+    ) {
+      clusters <- cluster_tab(
+        tab,
+        cc_test = cc_test,
+        tsj = tsj,
+        min_group = min_split_members
+      )
+    }
     if (
       "matrix" %in%
         class(clusters$tabs[[1]]) &
@@ -317,7 +352,7 @@ order_docs <- function(m) {
 }
 
 
-switch_docs <- function(m, indices, max_index, max_chisq) {
+switch_docs <- function(m, indices, max_index, max_chisq, min_group = 1) {
   ## Group indices and tabs
   group1 <- indices[1:which(indices == max_index)]
   group2 <- indices[(which(indices == max_index) + 1):length(indices)]
@@ -332,6 +367,16 @@ switch_docs <- function(m, indices, max_index, max_chisq) {
     tab2 <- m[group2, , drop = FALSE]
 
     chisq_values <- cpp_switch_docs(tab1, tab2)
+    ## a move may not leave its source group under min_group rows
+    if (length(group1) <= min_group) {
+      chisq_values[seq_along(group1)] <- NA
+    }
+    if (length(group2) <= min_group) {
+      chisq_values[length(group1) + seq_along(group2)] <- NA
+    }
+    if (all(is.na(chisq_values))) {
+      break
+    }
     current_max <- max(chisq_values, na.rm = TRUE)
 
     if (current_max > max_chisq) {
@@ -412,7 +457,7 @@ select_features <- function(m, indices1, indices2, cc_test = 0.3, tsj = 3) {
 }
 
 
-cluster_tab <- function(m, cc_test = 0.3, tsj = 3) {
+cluster_tab <- function(m, cc_test = 0.3, tsj = 3, min_group = 1) {
   uc <- row.names(m)
   ## Remove features with zero
   storage.mode(m) <- "integer"
@@ -420,13 +465,13 @@ cluster_tab <- function(m, cc_test = 0.3, tsj = 3) {
   ## First step : CA partition
 
   indices <- order_docs(m)
-  res <- cpp_split_tab(m, indices)
+  res <- cpp_split_tab(m, indices, min_group)
   max_index <- res$max_index
   max_chisq <- res$max_chisq
 
   ## Second step : switching docs
 
-  res <- switch_docs(m, indices, max_index, max_chisq)
+  res <- switch_docs(m, indices, max_index, max_chisq, min_group)
   indices1 <- res$indices1
   indices2 <- res$indices2
   chisq <- res$chisq
