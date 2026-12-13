@@ -1474,6 +1474,9 @@ helpContent <- function() {
     <p>The tiles above the results describe the network shown, i.e. the links left after the pruning, without link weights (as in the community detection, so the modularity is the one the communities maximise): <strong>nodes</strong>, <strong>links</strong>, <strong>density</strong> (share of all possible links that are present), <strong>diameter</strong> and <strong>mean distance</strong> (longest and average shortest path between connected words), <strong>transitivity</strong> (share of connected triples that close into triangles), <strong>communities</strong> and <strong>modularity</strong>.</p>
     <p>The Words table adds, for each word, its <strong>degree</strong> (number of links), <strong>betweenness</strong> (how many shortest paths between other words pass through it), <strong>closeness</strong> (normalised, within its connected component) and <strong>PageRank</strong>.</p>
 
+    <h4><strong>Documents</strong></h4>
+    <p>The <em>Documents</em> tab affiliates each document to the themes: a theme weighs the document by the PageRank of its words in the theme (computed on the theme's co-occurrences) divided by their occurrences, and the weights are normalised to memberships that sum to 1. A document is <strong>assigned</strong> to its best theme when that membership is at least 50%, otherwise it is <em>n.a.</em>; the second and third themes are listed too. Hovering a bubble of the map shows every word of its cluster.</p>
+
     <h4><strong>Features</strong></h4>
 
   <ul>

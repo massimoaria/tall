@@ -24,3 +24,44 @@ test_that("a thematic map cluster with tied top words is one row", {
   expect_equal(res$df_lab$Degree[res$df_lab$Words == "staff"], 3)
   expect_equal(res$stats$graph$Value[res$stats$graph$Statistic == "Links"], 4)
 })
+
+tm_corpus <- function() {
+  set.seed(5)
+  w <- c(paste0("a", 1:12), paste0("b", 1:12), paste0("c", 1:12))
+  do.call(rbind, lapply(1:60, function(d) {
+    grp <- c("a", "b", "c")[(d - 1) %% 3 + 1]
+    lem <- c(sample(w[startsWith(w, grp)], 25, TRUE), sample(w, 5, TRUE))
+    data.frame(doc_id = sprintf("d%02d", d), paragraph_id = 1L, sentence_id = rep(1:3, each = 10),
+               lemma = lem, token = lem, upos = "NOUN", POSSelected = TRUE, docSelected = TRUE)
+  }))
+}
+
+test_that("the thematic map tooltip lists every word of the cluster", {
+  skip_if_not_installed("strucchange")
+  env <- app_env("tallVisualization.R")
+  for (f in c("tallUtils.R", "tallOverview.R", "tallNetwork.R", "tallOverTime.R")) app_source(env, f)
+  tm <- env$tallThematicmap(tm_corpus(), n = 36)
+  expect_equal(sum(tm$df$n_words), nrow(tm$net$nodes))
+  tip <- env$tmTooltip(tm$df)
+  biggest <- which.max(tm$df$n_words)
+  words <- tm$net$nodes$label[tm$net$nodes$group == tm$df$groups[biggest]]
+  expect_true(all(vapply(words, function(w) grepl(paste0(w, "\u00a0("), tip[biggest], fixed = TRUE), logical(1))))
+  expect_match(tip[biggest], "Centrality .* Density .* Frequency")
+})
+
+test_that("documents get a fuzzy membership to the themes", {
+  skip_if_not_installed("strucchange")
+  env <- app_env("tallVisualization.R")
+  for (f in c("tallUtils.R", "tallOverview.R", "tallNetwork.R", "tallOverTime.R")) app_source(env, f)
+  x <- tm_corpus()
+  tm <- env$tallThematicmap(x, n = 36)
+  dc <- env$tmDocumentClusters(x, tm, n = 36)
+  expect_equal(nrow(dc), 60)
+  expect_true(all(dc$Membership >= dc$Membership_2, na.rm = TRUE))
+  expect_true(all(dc$Membership >= 1 / length(unique(tm$net$nodes$group)) - 1e-9))
+  expect_true(all(dc$Assigned[dc$Membership < 0.5] == "n.a."))
+  # the planted groups: documents of the same group mostly share a theme
+  grp <- c("a", "b", "c")[(as.integer(sub("d", "", dc$doc_id)) - 1) %% 3 + 1]
+  purity <- mean(tapply(dc$Cluster_1, grp, function(v) max(table(v)) / length(v)))
+  expect_gt(purity, 0.8)
+})
