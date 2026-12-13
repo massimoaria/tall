@@ -1,5 +1,29 @@
 # tall (development version)
 
+* Bug fix (KWIC): after Multi-Word, KWIC missed every occurrence of a word
+  inside a compound, and the collocates of "room" listed its own compound
+  ("hotel room"). KWIC now reads the text as written; the merges stay for the
+  other analyses.
+
+* Bug fix (KWIC distribution): hit positions counted punctuation while the
+  document length did not, which skewed the dispersion and pushed late hits off
+  the strip plot.
+
+* Bug fix (SVO): in the Sankey, a word that is both subject and object (e.g.
+  "it") had its object links drawn back to the subject node.
+
+* Bug fix (Word Embeddings): the Embedding Method option was ignored and every
+  model was trained with CBOW; Skip-Gram now works.
+
+* Bug fix (Correspondence Analysis): when plotting dimensions other than 1 and
+  2, the axis titles showed the inertia of dimensions 1 and 2.
+
+* Bug fix (Thematic Map): a cluster whose top words had the same frequency was
+  drawn twice and shifted the ranks of the other clusters.
+
+* Bug fix (Overview report): the Morphological Features sheet ignored the
+  document filter.
+
 * Keyness: **significance is now Bonferroni-corrected by default, so far
   fewer terms are kept.** Earlier versions divided p by the number of terms
   instead of multiplying it, which is more permissive than the raw p (most of
