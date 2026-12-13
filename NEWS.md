@@ -14,6 +14,12 @@
     trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
     fewer than 5 documents are flagged.
 
+* New (Word Network, Thematic Map): **network statistics**. Tiles above the
+  results give nodes, links, density, diameter, mean distance, transitivity,
+  communities and modularity of the network shown; the Words table adds each
+  word's degree, betweenness, closeness and PageRank. They are computed without
+  link weights, like the community detection.
+
 * Feature Roles: a year or a date imported as text (every Excel column is
   imported as text) can now be assigned to the Time role.
 
