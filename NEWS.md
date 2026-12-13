@@ -1,5 +1,23 @@
 # tall (development version)
 
+* Keyness: **new option "Significance Correction".** The default, "TALL
+  classic", is the correction of earlier versions, which divides p by the
+  number of terms and is therefore more permissive than the raw p (most of the
+  terms it marks as significant have a raw p above .05). "Bonferroni"
+  multiplies p by the number of terms and keeps far fewer. G2, the other
+  measures and the ranking do not change.
+
+* Bug fix (Keyness): PMI was computed as log2(p(x,y) / p(x) * p(y)); it is now
+  log2(p(x,y) / (p(x) p(y))).
+
+* Bug fix (Keyness, reference corpus): a typo kept the restriction to NOUN,
+  VERB, ADJ and ADV from ever applying; it now does, so results with a
+  reference corpus change.
+
+* Bug fix (Keyness bar plot): with fewer than 2N significant terms the same
+  terms were drawn twice; value labels are now centred in the bars for every
+  measure.
+
 * Bug fix (TALL AI): Polarity was sent the topic-model prompt, and Emotion and
   Reinert a generic one; each now has its own. Tables reach Gemini with plain
   numbers and all their columns (SVO triplets used to lose object and
