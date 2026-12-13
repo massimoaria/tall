@@ -725,64 +725,29 @@ collocationServer <- function(input, output, session, values, statsValues) {
 
     doc_id <- input$collocPlotViewDoc
 
-    # Get document data
-    doc_df <- kwicTag() %>%
-      dplyr::filter(docSelected, doc_id == !!doc_id) %>%
-      arrange(sentence_id, term_id)
-
-    if (nrow(doc_df) == 0) {
+    reader <- documentReader(
+      kwicTag() %>% dplyr::filter(docSelected),
+      doc_id,
+      query = input$collocPlotQuery,
+      term = values$generalTerm,
+      case_sensitive = isTRUE(input$collocPlotCase)
+    )
+    if (is.null(reader)) {
       showNotification("Document not found", type = "error")
       return()
     }
+    showModal(documentReaderModal(doc_id, reader, input$collocPlotQuery))
+  })
 
-    # Get search parameters
-    term_col <- values$generalTerm
-    query <- input$collocPlotQuery
-    case_sensitive <- input$collocPlotCase
-
-    # Prepare search term
-    search_col <- doc_df[[term_col]]
-    if (!case_sensitive) {
-      search_col <- tolower(search_col)
-      query_lower <- tolower(query)
-    } else {
-      query_lower <- query
-    }
-
-    # Mark matches
-    # !is.na() first: comparing an NA term with the query yields NA, not FALSE,
-    # and buildDocumentHTML() branches on this value per token. A token whose
-    # lemma the annotator could not resolve is simply not a match.
-    doc_df <- doc_df %>%
-      mutate(
-        is_match = !is.na(search_col) & search_col == query_lower
-      )
-
-    # Build HTML with highlighted terms
-    html_content <- buildDocumentHTML(doc_df, term_col)
-
-    # Show modal
-    showModal(
-      modalDialog(
-        title = tags$div(
-          style = "color: #4F7942;",
-          tags$h4(
-            tags$i(class = "fa fa-file-text-o"),
-            " Document View: ",
-            doc_id,
-            style = "color: #FFFFFF;"
-          )
-        ),
-        tags$div(
-          style = "max-height: 70vh; overflow-y: auto; padding: 20px;
-                   background: #fff; border: 1px solid #ddd; border-radius: 5px;",
-          HTML(html_content)
-        ),
-        size = "l",
-        easyClose = TRUE,
-        footer = modalButton("Close")
-      )
+  ## the Doc ID cells of the In-Document table highlight the searched word
+  observe({
+    q <- list(
+      query = input$collocPlotQuery,
+      term = values$generalTerm,
+      case_sensitive = isTRUE(input$collocPlotCase)
     )
+    # isolate: the assignment reads the list it updates
+    isolate(values$docReaderQueries$collocPlotTable <- q)
   })
 
   # ============================================================================
@@ -1085,7 +1050,11 @@ collocationServer <- function(input, output, session, values, statsValues) {
         style = "display: flex; align-items: center; margin-bottom: 5px; border-bottom: 1px solid #eee; padding: 5px 0; width: 100%;",
         # Document ID
         span(
-          style = "color: darkblue; width: 150px; font-weight: bold; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;",
+          style = "color: darkblue; width: 150px; font-weight: bold; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; text-decoration: underline;",
+          title = "Open the full text",
+          `data-doc-id` = row$doc_id,
+          `data-doc-query` = row$target_word,
+          `data-doc-term` = "token",
           row$doc_id
         ),
         # Context Before
@@ -1199,82 +1168,6 @@ collocationServer <- function(input, output, session, values, statsValues) {
       popUp(type = "error")
     }
   })
-}
-
-# ----------------------------------------------------------------------------
-# Build HTML for document view with highlighted target words
-# ----------------------------------------------------------------------------
-buildDocumentHTML <- function(doc_df, term_col) {
-  # Group by paragraph and sentence
-  sentences <- doc_df %>%
-    group_by(paragraph_id, sentence_id) %>%
-    summarise(
-      sentence_tokens = list(token),
-      is_match_list = list(is_match),
-      .groups = "drop"
-    ) %>%
-    arrange(paragraph_id, sentence_id)
-
-  # Build HTML for each sentence
-  sentences <- sentences %>%
-    rowwise() %>%
-    mutate(
-      sentence_html = {
-        tokens <- sentence_tokens
-        matches <- is_match_list
-
-        # Create HTML for each token
-        token_html <- sapply(1:length(tokens), function(j) {
-          token <- tokens[j]
-          is_match <- matches[j]
-
-          # isTRUE(): `if (NA)` is an error, so an NA here would abort the whole
-          # modal. The caller already resolves NA terms to FALSE; this keeps the
-          # function total for any other caller.
-          if (isTRUE(is_match)) {
-            # Highlight matched token
-            paste0(
-              '<span style="background-color: #ffeb3b; font-weight: bold; padding: 2px 4px; border-radius: 3px;">',
-              htmltools::htmlEscape(token),
-              '</span>'
-            )
-          } else {
-            htmltools::htmlEscape(token)
-          }
-        })
-
-        # Join tokens with spaces
-        paste(token_html, collapse = " ")
-      }
-    ) %>%
-    ungroup()
-
-  # Group by paragraph and combine sentences
-  paragraphs <- sentences %>%
-    group_by(paragraph_id) %>%
-    summarise(
-      paragraph_html = paste(sentence_html, collapse = " "),
-      .groups = "drop"
-    ) %>%
-    arrange(paragraph_id)
-
-  # Build final HTML with proper paragraph spacing
-  html_paragraphs <- sapply(1:nrow(paragraphs), function(i) {
-    paste0(
-      '<p style="line-height: 1.8; margin-bottom: 20px; text-align: justify;">',
-      paragraphs$paragraph_html[i],
-      '</p>'
-    )
-  })
-
-  # Combine all paragraphs
-  full_html <- paste0(
-    '<div style="font-family: \'Georgia\', serif; font-size: 14px; color: #333;">',
-    paste(html_paragraphs, collapse = "\n"),
-    '</div>'
-  )
-
-  return(full_html)
 }
 
 # ============================================================================

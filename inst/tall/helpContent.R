@@ -988,7 +988,8 @@ helpContent <- function() {
           <p>With <strong>customizable, interactive exploration of the text</strong>, the <strong>Words in Context</strong> tool in TALL gives you <strong>a closer reading of the language patterns</strong> in large textual datasets.</p>
 
 
-          </body>"
+              <p><strong>Full text</strong>: click a document id (in the concordance, in the In-Document table or its View button) to read the whole document with the searched word highlighted. A document id clicked in any other table of the app opens the document's plain text.</p>
+    </body>"
 
   ## keyness ----
   keyness <- "<body>

@@ -14,6 +14,10 @@
     trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
     fewer than 5 documents are flagged.
 
+* Document reader: clicking a document id in any table opens its full text
+  (the original sentences, by paragraph); from Words in Context and the
+  Aspect Sentiment detail the searched word is highlighted.
+
 * Thematic Map: the tooltip of a theme lists all its words; a new Documents
   tab assigns each document to the themes with a fuzzy membership (the
   best theme when it reaches 50%, with the second and third).

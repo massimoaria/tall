@@ -172,6 +172,13 @@ aspectServer <- function(input, output, session, values) {
   output$aspectSentences <- renderDT(server = FALSE, {
     req(values$aspectSent, input$aspectPick)
     occ <- values$aspectSent$occurrences[values$aspectSent$occurrences$aspect == input$aspectPick, ]
+    ## doc ids open the text with the aspect highlighted: a multiword aspect
+    ## as written, a single noun on the analysis term
+    q <- list(
+      query = input$aspectPick,
+      term = if (grepl("[[:space:]_]", input$aspectPick)) "token" else values$generalTerm
+    )
+    isolate(values$docReaderQueries$aspectSentences <- q)
     df <- data.frame(
       doc_id = occ$doc_id,
       Opinion = occ$opinion,
