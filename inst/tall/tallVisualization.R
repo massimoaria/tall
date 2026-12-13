@@ -359,7 +359,9 @@ tallThematicmap <- function(
       nodes %>%
         select(group, label, value) %>%
         group_by(group) %>%
-        slice_max(order_by = value, n = 1),
+        # One label per cluster: with ties every tied word made a row, the
+        # cluster was ranked and drawn once per tied word
+        slice_max(order_by = value, n = 1, with_ties = FALSE),
       by = "group"
     ) %>%
     mutate(
