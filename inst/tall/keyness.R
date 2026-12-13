@@ -471,6 +471,14 @@ keynessServer <- function(input, output, session, values) {
           }
         )
 
+        # No significant term is a result, not an error: say so instead of
+        # letting the plots and the word cloud fail on an empty table
+        if (nrow(results$results) == 0) {
+          showNotification(keynessEmptyMessage(values$dfTag, approach, results$correction), type = "warning", duration = 20)
+          values$keyness_results <- NULL
+          return(NULL)
+        }
+
         incProgress(0.7, detail = "Generating plots...")
         if (is.null(input$keyness_measure)) {
           measure = "G2"
@@ -787,6 +795,24 @@ keynessServer <- function(input, output, session, values) {
 
 
 ## Keyness Analysis Function ----
+
+## Why a keyness run returned no term, and what to try.
+keynessEmptyMessage <- function(dfTag, approach, correction) {
+  corr <- if (is.null(correction) || correction == "none") "" else paste0(" with the ", tools::toTitleCase(correction), " correction")
+  sizes <- ""
+  if (approach == "two_corpus" && "keyness_group" %in% names(dfTag)) {
+    d <- dfTag[dfTag$docSelected & !is.na(dfTag$keyness_group), c("doc_id", "keyness_group")]
+    d <- d[!duplicated(d$doc_id), ]
+    sizes <- paste0(
+      " (Group 1: ", sum(d$keyness_group == 1), " documents, Group 2: ",
+      sum(d$keyness_group == 2), " documents)"
+    )
+  }
+  paste0(
+    "No term is significantly ", if (approach == "two_corpus") "different between the two groups" else "key",
+    corr, sizes, ". Try a less strict correction, a lower minimum length, or larger groups."
+  )
+}
 
 tall_keyness_analysis <- function(
   dfTag,
