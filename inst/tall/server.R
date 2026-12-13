@@ -11,6 +11,7 @@ files <- c(
   "tallTopicModel.R",
   "tallEmbeddings.R",
   "tallSentiment.R",
+  "tallOverTime.R",
   "tallReport.R",
   "tallVisualization.R",
   "tallLanguages.R",
