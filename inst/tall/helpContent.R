@@ -442,6 +442,7 @@ helpContent <- function() {
       <p><strong>de Marneffe, M.-C., Manning, C.D., Nivre, J., &amp; Zeman, D.</strong> (2021) <i>Universal Dependencies.</i> <strong>Computational Linguistics</strong>, 47(2), 255-308.</p>
     </div>
 
+        <p><strong>Also match on tokens/lemmas</strong>: tick it to match each list term against both the lemma and the token column (when both match, the lemma wins).</p>
     </body>"
 
   ## synonyms ----
@@ -509,6 +510,7 @@ helpContent <- function() {
       <p><strong>Manning, C.D., Raghavan, P., &amp; Sch&uuml;tze, H.</strong> (2008) <i>Introduction to Information Retrieval.</i> Cambridge University Press. Chapter 2: The term vocabulary and postings lists.</p>
     </div>
 
+        <p><strong>Also merge in the token/lemma column</strong>: tick it to rewrite the synonyms in both columns. The lists applied are saved in the <em>.tall</em> file and listed on this page when the corpus is reloaded.</p>
     </body>"
 
   ## pos selection ----

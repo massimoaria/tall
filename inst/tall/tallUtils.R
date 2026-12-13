@@ -588,6 +588,7 @@ To ensure the functionality of Biblioshiny,
   values$normButton <- FALSE
   values$path <- NULL
   values$custom_lists <- NULL
+  values$synonyms_log <- NULL
   values$txt <- data.frame()
   values$corpusElements <- data.frame()
   values$txtOriginal <- data.frame()
@@ -738,8 +739,12 @@ saveTall <- function(
   ## readable file — and TRUE/TRUE is what such a session was tagged with,
   ## since it was the only behaviour available.
   token_lowercase = TRUE,
-  lemma_lowercase = TRUE
+  lemma_lowercase = TRUE,
+  ## the synonym lists applied (see synonymsLog()); same object name as the
+  ## desktop app writes, so the two read each other's files
+  synonyms = NULL
 ) {
+  tallapp_synonyms <- synonyms
   D <- date()
   D <- strsplit(gsub("\\s+", " ", D), " ")
   D <- paste(unlist(D)[c(1, 2, 3, 5)], collapse = " ")
@@ -755,7 +760,8 @@ saveTall <- function(
     generalTerm,
     corpus_description,
     token_lowercase,
-    lemma_lowercase
+    lemma_lowercase,
+    tallapp_synonyms
   )
 }
 

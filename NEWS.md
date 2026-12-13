@@ -14,6 +14,11 @@
     trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
     fewer than 5 documents are flagged.
 
+* Custom PoS List and Synonyms Merging: a new checkbox matches the list on
+  both the lemma and the token column. The synonym lists applied are saved in
+  the .tall file and listed on the Synonyms page when the corpus is reloaded
+  (the same table the TALL desktop app writes).
+
 * New: **Documents > Sentiment Analysis > Aspect Sentiment**. An aspect is a
   noun (or the multi-word containing it); its opinions are the lexicon words
   the dependency tree links to it in the sentence (modifier, predicate, verb

@@ -253,55 +253,32 @@ normalizeListTerms <- function(terms, vocab) {
 }
 
 ## Custom Lists merging
+## Custom PoS lists. term = "both" matches a list term against the lemma or
+## the token column (the lemma wins when both match, and a row is retagged
+## once); the list's first column holds the terms whatever its name.
+customPosSelectedLemma <- c("ADJ", "NOUN", "PROPN", "VERB", "HASH", "EMOJI", "MENTION")
+customPosSelectedToken <- c("ADJ", "NOUN", "PROPN", "VERB")
+
 mergeCustomLists <- function(df, custom_lists, term = "lemma") {
-  if (!is.null(custom_lists)) {
-    if (term %in% names(custom_lists)) {
-      custom_lists[[term]] <- normalizeListTerms(custom_lists[[term]], df[[term]])
-      custom_lists$upos <- trimws(custom_lists$upos)
-      # One tag per term: a term listed twice (also after normalising) would
-      # duplicate its tokens in the join below
-      custom_lists <- custom_lists[!duplicated(custom_lists[[term]]), , drop = FALSE]
-    }
-    switch(
-      term,
-      "lemma" = {
-        df <- df %>%
-          customListsReset() %>%
-          # mutate(lemma_norm = ifelse(upos!="PROPN", tolower(lemma), lemma)) %>%
-          left_join(custom_lists, by = c("lemma" = "lemma")) %>%
-          mutate(
-            upos.x = ifelse(!is.na(upos.y), toupper(upos.y), upos.x),
-            POSSelected = ifelse(
-              upos.x %in%
-                c("ADJ", "NOUN", "PROPN", "VERB", "HASH", "EMOJI", "MENTION"),
-              TRUE,
-              FALSE
-            )
-          ) %>%
-          select(-upos.y) %>%
-          rename(upos = upos.x)
-      },
-      "token" = {
-        df <- df %>%
-          customListsReset() %>%
-          # mutate(lemma_norm = ifelse(upos!="PROPN", tolower(lemma), lemma)) %>%
-          left_join(custom_lists, by = c("token" = "token")) %>%
-          mutate(
-            upos.x = ifelse(!is.na(upos.y), toupper(upos.y), upos.x),
-            POSSelected = ifelse(
-              upos.x %in% c("ADJ", "NOUN", "PROPN", "VERB"),
-              TRUE,
-              FALSE
-            )
-          ) %>%
-          select(-upos.y) %>%
-          rename(upos = upos.x)
-      }
-    )
-  } else {
-    df <- df %>% customListsReset()
+  df <- df %>% customListsReset()
+  if (is.null(custom_lists) || nrow(custom_lists) == 0) {
+    return(df)
   }
-  return(df)
+  terms <- as.character(custom_lists[[1]])
+  tags <- toupper(trimws(as.character(custom_lists[[2]])))
+  cols <- if (term == "both") c("lemma", "token") else term
+  new_upos <- rep(NA_character_, nrow(df))
+  for (col in cols) {
+    ## normalised against each column (case, spaces, curly apostrophes)
+    norm <- normalizeListTerms(terms, df[[col]])
+    keep <- !duplicated(norm)
+    hit <- tags[keep][match(df[[col]], norm[keep])]
+    new_upos <- ifelse(is.na(new_upos), hit, new_upos)
+  }
+  df$upos <- ifelse(!is.na(new_upos), new_upos, df$upos)
+  selected <- if (term == "token") customPosSelectedToken else customPosSelectedLemma
+  df$POSSelected <- df$upos %in% selected
+  df
 }
 
 customListsReset <- function(df) {
@@ -333,8 +310,8 @@ applySynonymsReplacement <- function(dfTag, synonyms_df, term_type = "lemma") {
     return(dfTag)
   }
 
-  if (!term_type %in% c("token", "lemma")) {
-    stop("term_type must be either \'token\' or \'lemma\'")
+  if (!term_type %in% c("token", "lemma", "both")) {
+    stop("term_type must be 'token', 'lemma' or 'both'")
   }
 
   # Get column names
@@ -367,19 +344,64 @@ applySynonymsReplacement <- function(dfTag, synonyms_df, term_type = "lemma") {
   target_vec <- vapply(replacement_map, function(x) x$target, character(1))
   upos_vec <- vapply(replacement_map, function(x) x$upos, character(1))
 
-  # Apply replacements to the specified column AND update upos (vectorized)
-  col_name <- term_type
-  lower_vals <- tolower(as.character(dfTag[[col_name]]))
-  matches <- match(lower_vals, names(target_vec))
-  matched_idx <- !is.na(matches)
-  if (any(matched_idx)) {
-    dfTag[[col_name]][matched_idx] <- target_vec[matches[matched_idx]]
-    dfTag$upos[matched_idx] <- upos_vec[matches[matched_idx]]
+  # Replace in the chosen column(s); with "both" each column is rewritten
+  # where it matches, and the PoS follows the first column that matched
+  # (lemma first), decided on the original values.
+  cols <- if (term_type == "both") c("lemma", "token") else term_type
+  hits <- lapply(cols, function(col) match(tolower(as.character(dfTag[[col]])), names(target_vec)))
+  first_hit <- Reduce(function(a, b) ifelse(is.na(a), b, a), hits)
+  for (k in seq_along(cols)) {
+    m <- !is.na(hits[[k]])
+    if (any(m)) {
+      dfTag[[cols[k]]][m] <- target_vec[hits[[k]][m]]
+    }
+  }
+  m <- !is.na(first_hit)
+  if (any(m)) {
+    dfTag$upos[m] <- upos_vec[first_hit[m]]
   }
 
   return(dfTag)
 }
 
+## The synonym lists applied so far, one row per target (a later list
+## replaces the entry of the same target): target, upos and the synonyms
+## joined by ";" -- the `tallapp_synonyms` table the desktop app writes in
+## the .tall file.
+synonymsLog <- function(log, synonyms_df) {
+  if (is.null(synonyms_df) || nrow(synonyms_df) == 0) {
+    return(log)
+  }
+  syn <- apply(synonyms_df[, -(1:2), drop = FALSE], 1, function(r) {
+    r <- trimws(as.character(r[!is.na(r)]))
+    paste(r[nzchar(r)], collapse = ";")
+  })
+  new <- data.frame(
+    target = as.character(synonyms_df[[1]]),
+    upos = as.character(synonyms_df[[2]]),
+    synonyms = as.character(syn),
+    stringsAsFactors = FALSE
+  )
+  if (is.null(log) || nrow(log) == 0) {
+    return(new)
+  }
+  rbind(log[!log$target %in% new$target, , drop = FALSE], new)
+}
+
+
+## The synonyms log read back from a .tall file (NULL when absent or not in
+## the expected shape).
+readSynonymsLog <- function(x) {
+  if (!is.data.frame(x) || !all(c("target", "upos", "synonyms") %in% names(x)) || nrow(x) == 0) {
+    return(NULL)
+  }
+  data.frame(
+    target = as.character(x$target),
+    upos = as.character(x$upos),
+    synonyms = as.character(x$synonyms),
+    stringsAsFactors = FALSE
+  )
+}
 
 ### MULTI-WORD CREATION ----
 
