@@ -348,6 +348,8 @@ dfLabel <- function() {
     "SyntacticComplexity",
     "SVOTriplets",
     "PolarityDetection",
+    "EmotionAnalysis",
+    "Clustering",
     "AbstractiveSummarization",
     "ExtractiveSummarization"
   )
@@ -372,6 +374,8 @@ dfLabel <- function() {
     "Syntactic Complexity",
     "SVO Triplets",
     "Polarity Detection",
+    "Emotion Analysis",
+    "Word Clustering",
     "Abstractive Summarization",
     "Extractive Summarization"
   )
