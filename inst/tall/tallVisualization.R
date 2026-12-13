@@ -972,6 +972,11 @@ menuList <- function(menu) {
       "Keyness",
       tabName = "ot_keyness",
       icon = icon("chevron-right")
+    ),
+    menuSubItem(
+      "Thematic Evolution",
+      tabName = "ot_evolution",
+      icon = icon("chevron-right")
     )
   )
 

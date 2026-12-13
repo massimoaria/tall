@@ -271,6 +271,7 @@ body <- dashboardBody(
     overtime_ui$vocabulary,
     overtime_ui$sentiment,
     overtime_ui$keyness,
+    overtime_ui$evolution,
 
     ## REPORT ----
     reportUI(),
