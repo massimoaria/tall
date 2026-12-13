@@ -423,6 +423,22 @@ keynessServer <- function(input, output, session, values) {
         return(NULL)
       }
 
+      # The document filter can leave one of the two groups empty
+      if (approach == "two_corpus") {
+        groups_left <- values$dfTag %>%
+          dplyr::filter(docSelected, !is.na(keyness_group)) %>%
+          dplyr::distinct(keyness_group) %>%
+          dplyr::pull(keyness_group)
+        if (!all(c(1, 2) %in% groups_left)) {
+          showNotification(
+            "Error: with the current document filter, one of the two keyness groups has no documents.",
+            type = "error",
+            duration = 10
+          )
+          return(NULL)
+        }
+      }
+
       if (length(upos) == 0) {
         showNotification(
           "Error: No valid PoS Tag selected.",
@@ -437,7 +453,7 @@ keynessServer <- function(input, output, session, values) {
 
         # Run keyness analysis with selected approach
         results <- tall_keyness_analysis(
-          dfTag = values$dfTag,
+          dfTag = values$dfTag %>% dplyr::filter(docSelected),
           approach = approach,
           language = values$language,
           N = input$keyness_n,

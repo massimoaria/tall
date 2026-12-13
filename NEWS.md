@@ -14,6 +14,10 @@
   VERB, ADJ and ADV from ever applying; it now does, so results with a
   reference corpus change.
 
+* Bug fix (Keyness): the analysis ignored the document filter and always ran
+  on the whole corpus; it now uses only the selected documents, like the other
+  analyses. If the filter leaves one of the two groups empty, a message says so.
+
 * Bug fix (Keyness bar plot): with fewer than 2N significant terms the same
   terms were drawn twice; value labels are now centred in the bars for every
   measure.
