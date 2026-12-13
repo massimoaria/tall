@@ -108,7 +108,19 @@ reportServer <- function(input, output, session, values) {
           removeWorksheet(wb_export, i)
         }
       }
-      sheetToAdd <- sheets(wb_export)
+      ## provenance first: corpus, model and date of the report
+      wb_export <- addInfoSheet(
+        wb_export,
+        reportInfo(
+          values$dfTag,
+          language = values$language,
+          treebank = values$treebank,
+          term = values$generalTerm,
+          sheets = sheets(wb_export),
+          version = as.character(utils::packageVersion("tall"))
+        )
+      )
+      sheetToAdd <- setdiff(sheets(wb_export), "Info")
       for (i in sheetToAdd) {
         setColWidths(
           wb_export,
