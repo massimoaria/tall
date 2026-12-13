@@ -511,7 +511,7 @@ ca2plotly <- function(
           "Dim ",
           dimY,
           " (",
-          round(results$ca$eigCorrectedNorm[2], 2),
+          round(results$ca$eigCorrectedNorm[dimY], 2),
           "%)"
         ),
         showgrid = TRUE,
@@ -524,7 +524,7 @@ ca2plotly <- function(
           "Dim ",
           dimX,
           " (",
-          round(results$ca$eigCorrectedNorm[1], 2),
+          round(results$ca$eigCorrectedNorm[dimX], 2),
           "%)"
         ),
         zeroline = TRUE,
