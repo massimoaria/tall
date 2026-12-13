@@ -14,6 +14,8 @@
     trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
     fewer than 5 documents are flagged.
 
+* TALL AI is available in the four Over Time views and in Aspect Sentiment.
+
 * Report: the exported Excel file starts with an Info sheet recording the
   TALL version, the date, the corpus size, the language model and the
   analysis term.

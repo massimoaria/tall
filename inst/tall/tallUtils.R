@@ -668,6 +668,8 @@ To ensure the functionality of Biblioshiny,
   values$otKey <- NULL
   values$otEvo <- NULL
   values$aspectSent <- NULL
+  values$otVocabGemini <- values$otSentGemini <- values$otKeyGemini <- NULL
+  values$otEvoGemini <- values$aspectGemini <- NULL
 
   return(values)
 }
