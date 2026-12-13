@@ -14,6 +14,12 @@
     trajectories (frequency per 1000 tokens) and a G2 heatmap; periods with
     fewer than 5 documents are flagged.
 
+* Keyness between two groups of the corpus: the tests use the raw counts and
+  the size of each group (the second group's counts were rescaled to the size
+  of the first, which changed the evidence the tests saw: swapping the groups
+  gave different results). The table shows each group's frequency and its
+  frequency per 1000 tokens. Keyness over Time benefits from the same fix.
+
 * Keyness: a run with no significant term now says so (with the correction
   and the size of each group) instead of failing with "No valid data to
   plot after removing NAs".
