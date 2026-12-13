@@ -336,6 +336,33 @@ keynessUI <- function() {
   )
 }
 
+## PoS tags compared in the two-corpus keyness (also used by Keyness over Time)
+keynessTwoCorpusUpos <- c(
+  "ADJ",
+  "ADP",
+  "ADV",
+  "AUX",
+  "CCONJ",
+  "DET",
+  "EMAIL",
+  "EMOJI",
+  "HASH",
+  "INTJ",
+  "IP_ADDRESS",
+  "MENTION",
+  "MULTIWORD",
+  "NOUN",
+  "NUM",
+  "PRON",
+  "PROPN",
+  "PUNCT",
+  "SCONJ",
+  "SYM",
+  "TO_REMOVE",
+  "URL",
+  "VERB"
+)
+
 ## Keyness Analysis Server ----
 
 keynessServer <- function(input, output, session, values) {
@@ -378,34 +405,7 @@ keynessServer <- function(input, output, session, values) {
           c("NOUN", "VERB", "ADJ", "ADV")
         )
       } else {
-        upos <- intersect(
-          available_upos,
-          c(
-            "ADJ",
-            "ADP",
-            "ADV",
-            "AUX",
-            "CCONJ",
-            "DET",
-            "EMAIL",
-            "EMOJI",
-            "HASH",
-            "INTJ",
-            "IP_ADDRESS",
-            "MENTION",
-            "MULTIWORD",
-            "NOUN",
-            "NUM",
-            "PRON",
-            "PROPN",
-            "PUNCT",
-            "SCONJ",
-            "SYM",
-            "TO_REMOVE",
-            "URL",
-            "VERB"
-          )
-        )
+        upos <- intersect(available_upos, keynessTwoCorpusUpos)
       }
 
       # Increment counter to force re-rendering
