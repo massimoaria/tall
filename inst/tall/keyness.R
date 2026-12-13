@@ -931,7 +931,7 @@ tall_keyness_analysis <- function(
       phi = sqrt(X2 / N),
       MI = log2(O11 / E11),
       t.score = (O11 - E11) / sqrt(O11),
-      PMI = log2((O11 / N) / ((O11 + O12) / N) * ((O11 + O21) / N)),
+      PMI = log2((O11 / N) / (((O11 + O12) / N) * ((O11 + O21) / N))),
       DeltaP = (O11 / R1) - (O21 / R2),
       LogOddsRatio = log(
         ((O11 + 0.5) * (O22 + 0.5)) / ((O12 + 0.5) * (O21 + 0.5))
