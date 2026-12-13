@@ -157,6 +157,7 @@ overtime_ui <- overTimeUI()
 body <- dashboardBody(
   customTheme(),
   cssTags(), ## CSS tags
+  documentReaderJS(), ## doc ids open the full text
   tabItems(
     ## TALL PAGE ----
     homeUI(),
