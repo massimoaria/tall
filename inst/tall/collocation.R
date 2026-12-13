@@ -835,10 +835,10 @@ collocationServer <- function(input, output, session, values, statsValues) {
       "<hr style='margin: 10px 0; border: none; border-top: 1px solid #ddd;'>",
       "<p style='margin: 5px 0; font-size: 11px;'><b>Legend:</b> ",
       "<br>",
-      "<span style='background: #d4edda; padding: 2px 6px; border-radius: 3px; font-weight: bold;'Significant</span> ",
+      "<span style='background: #d4edda; padding: 2px 6px; border-radius: 3px; font-weight: bold;'>Significant</span> ",
       "MI > 3 | LogLik > 3.84 | T-Score > 2 &nbsp;&nbsp; ",
       "<br>",
-      "<span style='background: #a8d5ba; padding: 2px 6px; border-radius: 3px; font-weight: bold;'Highly Significant</span> ",
+      "<span style='background: #a8d5ba; padding: 2px 6px; border-radius: 3px; font-weight: bold;'>Highly Significant</span> ",
       "LogLik > 15.13",
       "</p>",
       "</div>"
